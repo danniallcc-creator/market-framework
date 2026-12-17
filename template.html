@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三市场五层看盘框架 · 每日收盘盘点</title>
+<style>
+:root{
+  --bg:#0a0e13; --panel:#111821; --panel2:#0e141c; --line:#1e2a38; --line2:#27364a;
+  --tx:#e6edf3; --mu:#8b98a8; --dim:#5d6b7c;
+  --up:#16c784; --down:#ea3943; --amber:#f0b90b; --blue:#3b82f6; --purple:#a78bfa;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--tx);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:#7dd3fc;text-decoration:none}
+.wrap{max-width:1280px;margin:0 auto;padding:22px 20px 60px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.mu{color:var(--mu)} .dim{color:var(--dim)}
+.up{color:var(--up)} .down{color:var(--down)} .amber{color:var(--amber)}
+
+/* header */
+header.top{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between;
+  border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:18px}
+.brand h1{font-size:21px;margin:0 0 4px;letter-spacing:.3px;font-weight:650}
+.brand .sub{color:var(--mu);font-size:12.5px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px;color:var(--mu)}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);border-radius:999px;
+  padding:3px 10px;background:var(--panel2);white-space:nowrap}
+.chip b{color:var(--tx);font-weight:600}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.dot.live{background:var(--up);box-shadow:0 0 0 3px rgba(22,199,132,.15)}
+
+/* section */
+section{margin:22px 0 0}
+.sec-h{display:flex;align-items:baseline;gap:10px;margin:0 0 12px}
+.sec-h h2{font-size:15.5px;margin:0;font-weight:650;letter-spacing:.2px}
+.sec-h .hint{font-size:12px;color:var(--dim)}
+
+/* cards */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+@media(max-width:980px){.grid3,.grid2{grid-template-columns:1fr}}
+
+/* market summary card */
+.mc{position:relative;overflow:hidden}
+.mc .flag{position:absolute;right:14px;top:12px;font-size:11px;color:var(--dim);font-family:var(--mono)}
+.mc .mname{font-size:13px;color:var(--mu);display:flex;align-items:center;gap:8px}
+.mc .verdict{display:flex;align-items:baseline;gap:10px;margin:8px 0 2px}
+.mc .verdict .lab{font-size:24px;font-weight:700;letter-spacing:.5px}
+.mc .verdict .sc{font-family:var(--mono);font-size:13px;color:var(--mu)}
+.mc .pos{font-size:12px;color:var(--mu);margin-bottom:10px}
+.mc .pos b{color:var(--tx);font-family:var(--mono);font-size:14px}
+.mc .txt{font-size:12.5px;color:#b9c4d0;min-height:56px}
+.lbars{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0 10px}
+.lbar{font-size:10px;color:var(--dim);text-align:center}
+.lbar .track{height:5px;border-radius:3px;background:#18222e;overflow:hidden;margin-bottom:4px}
+.lbar .fill{height:100%;border-radius:3px}
+.lbar b{display:block;color:var(--mu);font-family:var(--mono);font-size:10.5px;font-weight:500}
+
+/* decision board */
+.board{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+@media(max-width:980px){.board{grid-template-columns:1fr}}
+.bcol{border:1px solid var(--line);border-radius:12px;background:var(--panel2);overflow:hidden}
+.bcol .bh{padding:9px 14px;font-size:12.5px;font-weight:650;display:flex;justify-content:space-between;align-items:center;
+  border-bottom:1px solid var(--line)}
+.bcol.buy .bh{background:rgba(22,199,132,.08);color:var(--up)}
+.bcol.watch .bh{background:rgba(240,185,11,.07);color:var(--amber)}
+.bcol.sell .bh{background:rgba(234,57,67,.08);color:var(--down)}
+.brow{padding:9px 14px;border-bottom:1px solid #16202b;display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.brow:last-child{border-bottom:none}
+.brow .mk{font-size:10px;padding:1px 6px;border-radius:4px;background:#1a2430;color:var(--mu);flex:none;margin-top:2px}
+.brow .nm{font-weight:600;font-size:13px}
+.brow .why{font-size:11.5px;color:var(--dim);width:100%;margin-left:0}
+.tag{font-size:10px;padding:1px 6px;border-radius:4px;border:1px solid var(--line2);color:var(--mu)}
+
+/* tabs */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:26px 0 14px;border-bottom:1px solid var(--line);padding-bottom:0}
+.tab{padding:9px 16px;border:1px solid transparent;border-bottom:none;border-radius:10px 10px 0 0;cursor:pointer;
+  color:var(--mu);font-size:13.5px;font-weight:550;user-select:none;position:relative;top:1px}
+.tab:hover{color:var(--tx)}
+.tab.on{background:var(--panel);border-color:var(--line);color:var(--tx)}
+.pane{display:none}
+.pane.on{display:block}
+
+/* detail head */
+.dhead{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;
+  background:linear-gradient(180deg,#131c26,#101720);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.dhead .l .nm{font-size:16px;font-weight:650}
+.dhead .l .px{font-family:var(--mono);font-size:26px;font-weight:600;letter-spacing:.5px}
+.dhead .l .ch{font-family:var(--mono);font-size:12.5px;margin-left:8px}
+.dhead .r{text-align:right}
+.dhead .r .lab{font-size:22px;font-weight:700}
+.dhead .r .sub{font-size:12px;color:var(--mu);font-family:var(--mono)}
+.summary-box{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--blue);
+  border-radius:10px;padding:12px 16px;font-size:13px;color:#c6d0db}
+
+/* layer block */
+.layer{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-top:14px;overflow:hidden}
+.lh{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+.lh .t{display:flex;align-items:baseline;gap:10px}
+.lh .id{font-family:var(--mono);font-size:11px;color:var(--dim);border:1px solid var(--line2);border-radius:5px;padding:1px 6px}
+.lh .nm{font-weight:650;font-size:14px}
+.lh .role{font-size:11.5px;color:var(--mu)}
+.lh .rt{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--mu)}
+.lh .w{font-family:var(--mono);font-size:11px;color:var(--dim)}
+.lh .sc{font-family:var(--mono);font-weight:600;font-size:15px;min-width:42px;text-align:right}
+.lh .track{width:120px;height:6px;border-radius:3px;background:#18222e;overflow:hidden}
+.lh .fill{height:100%}
+
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;color:var(--dim);font-weight:500;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid #16202b;font-size:12.5px;vertical-align:top}
+tr:last-child td{border-bottom:none}
+td.n{font-family:var(--mono);white-space:nowrap}
+td .rul{color:var(--dim);font-size:11px;display:block;margin-top:2px}
+td .src{color:#4d5a6a;font-size:10.5px}
+.pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:5px;font-weight:600;white-space:nowrap}
+.p2{background:rgba(22,199,132,.16);color:var(--up)} .p1{background:rgba(22,199,132,.09);color:#5fe0a8}
+.p0{background:#1a2430;color:var(--mu)} .pm1{background:rgba(240,185,11,.1);color:var(--amber)}
+.pm2{background:rgba(234,57,67,.14);color:var(--down)}
+
+/* levels */
+.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;padding:14px 16px}
+.lv{border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:var(--panel2)}
+.lv .k{font-size:10.5px;color:var(--dim);display:flex;justify-content:space-between}
+.lv .v{font-family:var(--mono);font-size:16px;font-weight:600;margin-top:2px}
+.lv.res{border-color:rgba(234,57,67,.28)} .lv.sup{border-color:rgba(22,199,132,.26)}
+.lv.cur{border-color:rgba(59,130,246,.4);background:rgba(59,130,246,.07)}
+.lv.ma{border-color:#243244}
+
+/* triggers */
+.trg{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+@media(max-width:980px){.trg{grid-template-columns:1fr}}
+.tr{border:1px solid var(--line);border-radius:11px;padding:12px 14px;background:var(--panel)}
+.tr .ty{font-size:11px;font-weight:700;letter-spacing:.5px;margin-bottom:6px}
+.tr .cd{font-size:12.5px;color:#c6d0db}
+.tr .th{font-size:11.5px;color:var(--dim);margin-top:6px}
+
+/* notes */
+.notes{margin-top:12px;font-size:11.5px;color:var(--dim);border-left:2px solid var(--line2);padding:2px 0 2px 12px}
+.notes div{margin:3px 0}
+
+/* methodology */
+.mtable td{font-size:12.5px}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:8px 16px;font-size:12.5px}
+.kv .k{color:var(--mu)}
+ol,ul{margin:6px 0 6px 20px;padding:0}
+li{margin:4px 0;font-size:12.5px;color:#b9c4d0}
+footer{margin-top:34px;border-top:1px solid var(--line);padding-top:14px;font-size:11.5px;color:var(--dim)}
+.warnbar{background:rgba(240,185,11,.07);border:1px solid rgba(240,185,11,.25);color:#e8c35a;border-radius:9px;
+  padding:8px 12px;font-size:11.5px;margin-top:10px}
+.spark{width:100%;height:38px;display:block}
+/* ---------- 收盘文字总结 ---------- */
+.narr{background:linear-gradient(180deg,#121a24,#0e141c);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.narr .kick{display:inline-flex;align-items:center;gap:8px;font-size:11px;color:#7dd3fc;border:1px solid rgba(59,130,246,.35);background:rgba(59,130,246,.08);border-radius:999px;padding:2px 10px;margin-bottom:10px;letter-spacing:.5px}
+.narr .facts{font-size:14px;line-height:1.85;color:#d5dde6}
+.narr .verdict{margin-top:10px;padding:10px 14px;border-left:3px solid var(--amber);background:rgba(240,185,11,.05);border-radius:0 8px 8px 0;font-size:13.5px;line-height:1.8;color:#e8dfc4}
+.steps{margin-top:16px;border-top:1px dashed var(--line2);padding-top:14px}
+.step{display:grid;grid-template-columns:132px 1fr;gap:14px;padding:10px 0;border-bottom:1px solid #16202b}
+.step:last-child{border-bottom:none}
+.step .sk{font-size:13px;font-weight:650;color:var(--tx)}
+.step .sk .tag{display:inline-block;margin-top:5px;font-size:10.5px;color:var(--dim);border:1px solid var(--line2);border-radius:4px;padding:0 6px}
+.step .st{font-size:12.8px;line-height:1.85;color:#b9c4d0}
+@media(max-width:760px){.step{grid-template-columns:1fr;gap:4px}}
+.sig-wrap{margin-top:16px;border-top:1px dashed var(--line2);padding-top:14px}
+.sig-title{font-size:12px;color:var(--mu);margin-bottom:10px;display:flex;justify-content:space-between}
+.sig-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:980px){.sig-grid{grid-template-columns:1fr}}
+.sig{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:12px 14px}
+.sig .sh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.sig .sh .nm{font-weight:650;font-size:13.5px}
+.sig .sh .sc{font-family:var(--mono);font-size:11.5px;color:var(--mu)}
+.srow{display:grid;grid-template-columns:62px 1fr 40px;align-items:center;gap:8px;margin:7px 0}
+.srow .lb{font-size:11.5px;color:var(--mu)}
+.srow .meter{display:flex;gap:3px}
+.srow .meter i{flex:1;height:5px;border-radius:2px;background:#18222e}
+.srow .lv{font-size:11.5px;font-weight:650;text-align:right}
+.sig .why{font-size:11px;color:var(--dim);margin-top:6px;line-height:1.6}
+.adv-wrap{margin-top:14px;border-top:1px dashed var(--line2);padding-top:14px}
+.adv{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:980px){.adv{grid-template-columns:1fr}}
+.adv .a{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:11px 13px}
+.adv .a .ah{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.adv .a .ah .nm{font-weight:650;font-size:13px}
+.adv .a .ah .pos{font-family:var(--mono);font-size:11px;color:var(--mu)}
+.adv .a .at{font-size:12px;line-height:1.75;color:#b9c4d0}
+.databadge{font-size:10px;padding:1px 6px;border-radius:4px;background:rgba(240,185,11,.12);color:var(--amber);border:1px solid rgba(240,185,11,.3);margin-left:6px}
+.src-table td{font-size:12px}
+.src-table .u{font-family:var(--mono);font-size:10.5px;color:#7dd3fc;word-break:break-all}
+.st-ok{color:var(--up)} .st-bad{color:var(--amber)}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>三市场五层看盘框架</h1>
+      <div class="sub">A股 · 港股 · 美股（标普500 / 纳指）｜ 宏观定仓位 → 资金定趋势 → 情绪定方法 → 点位定价格</div>
+    </div>
+    <div class="meta" id="meta"></div>
+  </header>
+
+  <section>
+    <div class="sec-h"><h2>今日总结 · 收盘盘点</h2><span class="hint">三个框架最前面的结论层：先看收盘事实与文字总结，再往下看三个市场的结论卡</span></div>
+    <div id="narrative"></div>
+    <div class="grid3" id="summaryCards" style="margin-top:14px"></div>
+  </section>
+
+  <section>
+    <div class="sec-h"><h2>买卖决策板</h2><span class="hint">按各市场观察池的相对强弱（20日超额、均线位置）排序；市场总分&lt;47 时不出买入项</span></div>
+    <div class="board" id="board"></div>
+  </section>
+
+  <div class="tabs" id="tabs"></div>
+  <div id="panes"></div>
+
+  <footer id="foot"></footer>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+
+const CN = {buy:'买入', lean_buy:'偏多·观察', neutral:'中性·观察', lean_sell:'偏空·观察', sell:'卖出'};
+const VCOLOR = {buy:'var(--up)', lean_buy:'var(--up)', neutral:'var(--amber)', lean_sell:'var(--down)', sell:'var(--down)'};
+const VBG = {buy:'rgba(22,199,132,.14)', lean_buy:'rgba(22,199,132,.09)', neutral:'rgba(240,185,11,.10)', lean_sell:'rgba(234,57,67,.10)', sell:'rgba(234,57,67,.15)'};
+const MNAME = {CN:'A股', HK:'港股', US:'美股'};
+
+function fmt(n,d=0){ if(n===null||n===undefined||isNaN(n)) return '—'; return Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}); }
+function sgn(n,d=1){ if(n===null||n===undefined||isNaN(n)) return '—'; return (n>0?'+':'')+Number(n).toFixed(d); }
+function cls(n){ return n>0?'up':n<0?'down':'mu'; }
+function sColor(s){ return s>=58?'var(--up)':s>=46?'#7c8ea3':s>=40?'var(--amber)':'var(--down)'; }
+function pill(s){ const m={2:'p2',1:'p1',0:'p0','-1':'pm1','-2':'pm2'}; return `<span class="pill ${m[s]||'p0'}">${s>0?'+':''}${s}</span>`; }
+
+/* ---------- 顶部 ---------- */
+function renderMeta(){
+  const dates = DATA.markets.map(m=>`<span class="chip"><span class="dot live"></span>${MNAME[m.code]}收盘 <b>${m.bench.date}</b></span>`).join('');
+  document.getElementById('meta').innerHTML =
+    `<span class="chip"><span class="dot live"></span>生成于 <b>${DATA.generated_at}</b></span>${dates}`;
+}
+
+function layerBars(m){
+  return `<div class="lbars">`+m.layers.map(l=>`
+    <div class="lbar"><div class="track"><div class="fill" style="width:${l.score}%;background:${sColor(l.score)}"></div></div>
+    <b>${l.score}</b>${l.id}</div>`).join('')+`</div>`;
+}
+
+function renderSummary(){
+  document.getElementById('summaryCards').innerHTML = DATA.markets.map(m=>{
+    const v=m.verdict;
+    return `<div class="card mc">
+      <div class="flag">${m.bench.code}</div>
+      <div class="mname">${m.name} · ${m.bench.name}${m.partial?'<span class="databadge">含缓存回退</span>':''}</div>
+      <div class="verdict"><span class="lab" style="color:${VCOLOR[v.code]}">${v.label}</span>
+        <span class="sc">总分 ${m.score}</span></div>
+      <div class="pos">建议仓位上限 <b>${v.pos}%</b> ｜ ${v.desc}</div>
+      ${layerBars(m)}
+      <div class="txt">${m.summary.replace(/^总分[^。]*。/,'')}</div>
+      ${m.partial?`<div class="why" style="color:var(--amber);font-size:11px;margin-top:8px">数据回退 ${ (m.stale_keys||[]).length } 项：${(m.stale_keys||[]).join('、')}，结论需复核</div>`:''}
+    </div>`;}).join('');
+}
+
+function renderBoard(){
+  const cols=[['buy','适合买入','buy'],['watch','观察','watch'],['sell','卖出/减持','sell']];
+  document.getElementById('board').innerHTML = cols.map(([k,label,c])=>{
+    let rows='';
+    DATA.markets.forEach(m=>{
+      (m.buckets[k]||[]).forEach(b=>{
+        rows+=`<div class="brow"><span class="mk">${MNAME[m.code]}</span><span class="nm">${b.name}</span>
+          <span class="tag">${b.style||''}</span>
+          <span class="mono mu" style="margin-left:auto;font-size:12px">${fmt(b.close, b.close>1000?0:2)} <span class="${cls(b.chg1)}">${sgn(b.chg1)}%</span></span>
+          <div class="why">${b.why}</div></div>`;
+      });
+    });
+    return `<div class="bcol ${c}"><div class="bh"><span>${label}</span><span class="mono" style="font-weight:400;font-size:11px">${DATA.markets.reduce((a,m)=>a+((m.buckets[k]||[]).length),0)} 项</span></div>${rows||'<div class="brow mu">今日无</div>'}</div>`;
+  }).join('');
+}
+
+/* ---------- 明细 ---------- */
+function layerBlock(l){
+  const rows = l.items.map(i=>`<tr>
+    <td>${i.name}${i.note?`<span class="rul">${i.note}</span>`:''}</td>
+    <td class="n">${i.value}</td>
+    <td class="n mu">${i.delta}</td>
+    <td>${pill(i.score)}</td>
+    <td><span class="rul" style="margin:0">${i.rule}</span><span class="src">${i.src}</span></td>
+  </tr>`).join('');
+  return `<div class="layer">
+    <div class="lh">
+      <div class="t"><span class="id">${l.id}</span><span class="nm">${l.name}</span><span class="role">${l.role}</span></div>
+      <div class="rt"><span class="w">权重 ${l.weight}%</span>
+        <div class="track"><div class="fill" style="width:${l.score}%;background:${sColor(l.score)}"></div></div>
+        <span class="sc" style="color:${sColor(l.score)}">${l.score}</span></div>
+    </div>
+    <table><thead><tr><th style="width:22%">指标</th><th>当前值</th><th>变化 / 参照</th><th>评分</th><th style="width:40%">判断规则与来源</th></tr></thead>
+    <tbody>${rows}</tbody></table>
+  </div>`;
+}
+
+function bucketBlock(m){
+  const cfg=[['buy','适合买入','buy'],['watch','观察','watch'],['sell','卖出/减持','sell']];
+  return `<div class="board" style="margin-top:14px">`+cfg.map(([k,label,c])=>{
+    const arr=m.buckets[k]||[];
+    const rows=arr.map(b=>`<div class="brow"><span class="nm">${b.name}</span><span class="tag">${b.style||''}</span>
+      <span class="mono mu" style="margin-left:auto;font-size:12px">${fmt(b.close,b.close>1000?0:2)} <span class="${cls(b.chg1)}">${sgn(b.chg1)}%</span></span>
+      <div class="why">${b.why}</div></div>`).join('');
+    return `<div class="bcol ${c}"><div class="bh"><span>${label}</span><span class="mono" style="font-weight:400;font-size:11px">${arr.length} 项</span></div>${rows||'<div class="brow mu">今日无</div>'}</div>`;
+  }).join('')+`</div>`;
+}
+
+function levelsBlock(m){
+  const b=m.bench, p=b.piv_next, pv=b.piv;
+  const lv=(k,v,cl,lab)=>`<div class="lv ${cl}"><div class="k"><span>${k}</span><span>${lab||''}</span></div><div class="v">${fmt(v, v>1000?0:2)}</div></div>`;
+  return `<div class="layer"><div class="lh"><div class="t"><span class="nm">技术点位 · 下一交易日枢轴（Camarilla）</span>
+    <span class="role">由 ${b.date} 的 H/L/C 计算；H3/H4 为压力，L3/L4 为支撑</span></div>
+    <div class="rt"><span class="w">收盘 ${fmt(b.close,b.close>1000?0:2)}</span></div></div>
+    <div class="levels">
+      ${lv('H4 强压力',p.h4,'res')}${lv('H3 压力',p.h3,'res')}${lv('枢轴 P',p.p,'')}${lv('L3 支撑',p.l3,'sup')}${lv('L4 强支撑',p.l4,'sup')}
+      ${lv('20日线',b.ma20,'ma','解套线近似')}${lv('60日线',b.ma60,'ma','趋势线')}${lv('52周高',b.hi52,'ma')}${lv('距52周高',b.off52+'%','ma')}
+    </div>
+    <div class="lh" style="border-top:1px solid var(--line);border-bottom:none">
+      <div class="role">今日收盘在昨日枢轴区间中的位置：${b.close>=pv.h3?'H3 上方（强）':b.close>=pv.p?'枢轴与 H3 之间':b.close>=pv.l3?'枢轴与 L3 之间':'L3 下方（弱）'}；20日涨跌 <span class="${cls(b.chg20)} mono">${sgn(b.chg20)}%</span>，20日最大回撤 <span class="mono">${sgn(b.dd20)}%</span></div>
+    </div></div>`;
+}
+
+function marketPane(m){
+  const v=m.verdict;
+  return `<div class="pane" id="pane-${m.code}">
+    ${m.partial?`<div class="warnbar">数据回退：${(m.stale_keys||[]).join('、')} 本次抓取失败或超时，相关指标沿用上一版缓存，读数可能滞后；本市场结论请按“需复核”处理，不要直接执行。</div>`:''}
+    <div class="dhead">
+      <div class="l"><div class="nm">${m.name} · ${m.bench.name} <span class="tag">${m.bench.code}</span></div>
+        <div><span class="px">${fmt(m.bench.close, m.bench.close>1000?0:2)}</span>
+        <span class="ch ${cls(m.bench.chg1)}">${sgn(m.bench.chg1)}%</span>
+        <span class="ch ${cls(m.bench.chg20)}">20日 ${sgn(m.bench.chg20)}%</span></div></div>
+      <div class="r"><div class="lab" style="color:${VCOLOR[v.code]}">${v.label}</div>
+        <div class="sub">总分 ${m.score} ｜ 仓位上限 ${v.pos}%</div></div>
+    </div>
+    <div class="summary-box"><b>结论与支撑：</b>${m.summary}<br>
+      <span class="mu">解读：</span>${layerExplain(m)}</div>
+    ${bucketBlock(m)}
+    <div class="sec-h" style="margin-top:20px"><h2>五层评分</h2><span class="hint">层得分 0–100，50 为中性；按权重加权得总分</span></div>
+    ${m.layers.map(layerBlock).join('')}
+    ${levelsBlock(m)}
+    <div class="trg">${m.triggers.map(t=>`<div class="tr"><div class="ty" style="color:${t.type==='加仓'?'var(--up)':t.type==='减仓'?'var(--amber)':'var(--down)'}">${t.type}触发</div>
+      <div class="cd">${t.cond}</div><div class="th">→ ${t.then}</div></div>`).join('')}</div>
+    <div class="notes">${m.notes.map(n=>`<div>· ${n}</div>`).join('')}</div>
+    ${histBlock(m)}
+  </div>`;
+}
+
+function layerExplain(m){
+  const ls=[...m.layers].sort((a,b)=>a.score-b.score);
+  const weak=ls.slice(0,2).map(l=>`${l.name} ${l.score}`).join('、');
+  const strong=ls.slice(-2).reverse().map(l=>`${l.name} ${l.score}`).join('、');
+  return `最弱两层：${weak}；最强两层：${strong}。总分由五层加权，任一单层转正都不足以改变结论，需要至少三层同向才升级为“买入”。`;
+}
+
+function histBlock(m){
+  const h=(DATA.history||{})[m.code]||{};
+  const ks=Object.keys(h).sort();
+  if(ks.length<2) return `<div class="notes"><div>· 总分历史序列：已有 ${ks.length} 个交易日记录，每日收盘更新后累积成曲线。</div></div>`;
+  const vals=ks.map(k=>h[k]);
+  const mn=Math.min(...vals), mx=Math.max(...vals), w=560, hgt=34, pad=4;
+  const pts=vals.map((v,i)=>{const x=pad+i*(w-2*pad)/(vals.length-1); const y=hgt-pad-((v-mn)/((mx-mn)||1))*(hgt-2*pad); return `${x.toFixed(1)},${y.toFixed(1)}`;}).join(' ');
+  return `<div class="layer" style="margin-top:14px"><div class="lh"><div class="t"><span class="nm">总分历史</span><span class="role">${ks[0]} → ${ks[ks.length-1]}</span></div>
+    <div class="rt"><span class="w">区间 ${mn}–${mx}</span></div></div>
+    <div style="padding:10px 16px"><svg class="spark" viewBox="0 0 ${w} ${hgt}" preserveAspectRatio="none"><polyline fill="none" stroke="#3b82f6" stroke-width="1.6" points="${pts}"/></svg></div></div>`;
+}
+
+
+
+
+/* ---------- 收盘文字总结 ---------- */
+const SLEVEL={ '无':0, '弱':1, '中':2, '强':3 };
+function srow(label,obj,color){
+  const n=SLEVEL[obj.level]||0;
+  let m=''; for(let i=0;i<4;i++){ m+=`<i style="${i<n?`background:${color};opacity:${0.35+i*0.22}`:''}"></i>`; }
+  return `<div class="srow"><div class="lb">${label}</div><div class="meter">${m}</div>
+    <div class="lv" style="color:${n>=2?color:'var(--mu)'}">${obj.level}</div></div>`;
+}
+function renderNarrative(){
+  const n=DATA.narrative; if(!n){document.getElementById('narrative').innerHTML='';return;}
+  document.getElementById('narrative').innerHTML=`
+  <div class="narr">
+    <div class="kick">收盘文字总结 · ${n.date_cn} · 自动生成</div>
+    <div class="facts">${n.facts}</div>
+    <div class="verdict">${n.verdict}</div>
+    <div class="steps">${n.layers.map(l=>`<div class="step"><div class="sk">${l.k}<br><span class="tag">${l.tag}</span></div><div class="st">${l.text}</div></div>`).join('')}</div>
+    <div class="sig-wrap">
+      <div class="sig-title"><span>买卖信号强弱（买入 / 持有 / 卖出）</span><span>按五层得分分布与 L4 资金方向判定</span></div>
+      <div class="sig-grid">${n.signals.map(s=>`<div class="sig">
+        <div class="sh"><span class="nm">${s.market}</span><span class="sc">总分 ${s.score}</span></div>
+        ${srow('买入信号',s.buy,'var(--up)')}
+        ${srow('持有信号',s.hold,'var(--blue)')}
+        ${srow('卖出信号',s.sell,'var(--down)')}
+        <div class="why">买入依据：${s.buy.why}；卖出依据：${s.sell.why}。</div>
+      </div>`).join('')}</div>
+    </div>
+    <div class="adv-wrap">
+      <div class="sig-title"><span>当前具体买卖建议</span><span>观察池按 20 日超额与均线位置排序</span></div>
+      <div class="adv">${n.advice.map(a=>`<div class="a"><div class="ah"><span class="nm">${a.market}</span><span class="pos">仓位上限 ${a.pos}%</span></div>
+        <div class="at">${a.text}</div></div>`).join('')}</div>
+    </div>
+  </div>`;
+}
+
+/* ---------- 数据源 API ---------- */
+function sourcesPane(){
+  const rows=(DATA.sources||[]).map(s=>`<tr>
+    <td class="n">${s.id}</td>
+    <td>${s.name}</td>
+    <td><span class="u">${s.api}</span>${s.params?`<span class="rul">${s.params}</span>`:''}</td>
+    <td>${s.covers}</td>
+    <td class="n">${s.freq}</td>
+    <td class="n">${s.key}</td>
+    <td class="n ${s.status==='正常'?'st-ok':'st-bad'}">${s.status}${s.total?`<span class="rul">${s.total-s.stale_n}/${s.total} 序列</span>`:''}</td>
+  </tr>`).join('');
+  const gaps=(DATA.not_connected||[]).map(g=>`<tr><td>${g.name}</td><td><span class="u">${g.api}</span></td><td>${g.why}</td></tr>`).join('');
+  return `<div class="pane" id="pane-S">
+    <div class="card">
+      <div class="sec-h"><h2>数据源 · 免费 API 清单</h2><span class="hint">每个指标都能回溯到下面某个端点；全部免 Key（FRED 可选免费 Key 提升稳定性）</span></div>
+      <table class="src-table" style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:14%"><col style="width:30%"><col style="width:26%"><col style="width:9%"><col style="width:7%"><col style="width:9%"></colgroup>
+      <thead><tr><th>编号</th><th>数据源</th><th>免费接口</th><th>覆盖指标</th><th>更新</th><th>Key</th><th>本次状态</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+      <div class="notes"><div>· 所有接口均为公开免费端点，无付费墙；新浪、东财、乐咕、上交所、深交所均为网页端 JSON/JS 接口，抓取频率需保持克制（当前每日 1–2 次）。</div>
+      <div>· FRED 不加 Key 也可取数（fredgraph.csv），加免费 API Key 只是降低被限流概率；上交所接口需带 Referer；东财 datacenter 易限流，已做缓存回退与状态标注。</div></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="sec-h"><h2>未接入 / 缺口</h2><span class="hint">明确列出拿不到的数据，不用别的指标冒充</span></div>
+      <table class="src-table" style="table-layout:fixed"><colgroup><col style="width:24%"><col style="width:34%"><col style="width:42%"></colgroup>
+      <thead><tr><th>数据</th><th>可用的免费入口</th><th>为什么没接</th></tr></thead><tbody>${gaps}</tbody></table>
+    </div>
+  </div>`;
+}
+
+/* ---------- 方法论 ---------- */
+function methodology(){
+  return `<div class="pane" id="pane-M">
+    <div class="card">
+      <div class="sec-h"><h2>五层嵌套框架</h2><span class="hint">外层慢变量决定仓位上限，内层快变量决定买卖时点</span></div>
+      <table class="mtable"><thead><tr><th>层</th><th>作用</th><th>周期</th><th>决定什么</th><th>A股权重</th><th>港股权重</th><th>美股权重</th></tr></thead><tbody>
+        <tr><td><b>L1</b> 金融周期·货币环境</td><td>定大环境</td><td>1–3年</td><td>战略仓位上限</td><td class="n">15%</td><td class="n">25%</td><td class="n">20%</td></tr>
+        <tr><td><b>L2</b> 经济周期·政策·外部约束</td><td>定方向</td><td>6–18月</td><td>偏进攻还是偏防守</td><td class="n">20%</td><td class="n">25%</td><td class="n">30%</td></tr>
+        <tr><td><b>L3</b> 估值与预期差</td><td>定性价比</td><td>1–6月</td><td>当前是不是好的入场区间</td><td class="n">15%</td><td class="n">15%</td><td class="n">20%</td></tr>
+        <tr><td><b>L4</b> 资金方向（核心①）</td><td>定趋势</td><td>2–8周</td><td>加仓 / 减仓</td><td class="n">30%</td><td class="n">20%</td><td class="n">15%</td></tr>
+        <tr><td><b>L5</b> 情绪方向·技术（核心②）</td><td>定方法</td><td>1天–2周</td><td>做T还是持有、具体买卖价</td><td class="n">20%</td><td class="n">15%</td><td class="n">15%</td></tr>
+      </tbody></table>
+      <div class="notes">
+        <div>· A股权重偏重 L4（国家队/平准基金、双创权重、融资余额），港股偏重 L1/L2（联系汇率下美元流动性直接传导），美股偏重 L2（盈利修正与实际利率）。</div>
+        <div>· 权重为分析假设，可按回测结果调整；修改 markets.py 中各层 layer(...) 的 weight 即可。</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="sec-h"><h2>与老姚四层看盘法的对应</h2></div>
+      <table class="mtable"><thead><tr><th>老姚层级</th><th>看什么</th><th>在本框架中的位置</th></tr></thead><tbody>
+        <tr><td>初级（交易员）</td><td>均线、量能、颈线、枢轴点</td><td>L5 的 Camarilla 枢轴、20/60日线、回撤率</td></tr>
+        <tr><td>中级（基金经理）</td><td>权重与风格：上证50/沪深300、红利、中证1000、双创</td><td>L4 的双创/红利/中证1000 相对强弱 + 观察池排序</td></tr>
+        <tr><td>高级（操盘手）</td><td>风向标个股、题材扩散、对手盘</td><td>L5 的风险偏好（创业板vs上证）、美股的 NVDA/SOXX</td></tr>
+        <tr><td>核心① 资金方向</td><td>主权重、防守、敲边鼓、经济热度</td><td>L4（含成交额 1.65 万亿阈值、融资余额）</td></tr>
+        <tr><td>核心② 情绪方向</td><td>题材温度、轮动速度、回撤率</td><td>L5（中证1000回撤率、VIX期限结构、200日线宽度）</td></tr>
+        <tr><td>宏观（定仓位）</td><td>汇率、中美利差、美债、政策</td><td>L1 + L2</td></tr>
+      </tbody></table>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="sec-h"><h2>打分口径</h2></div>
+      <div class="kv">
+        <div class="k">单指标</div><div>−2 强空 / −1 偏空 / 0 中性 / +1 偏多 / +2 强多；每条规则的阈值写在指标行的“判断规则”里，可复核。</div>
+        <div class="k">层得分</div><div>该层指标的简单平均线性映射到 0–100：50 = 中性，>50 偏多，&lt;50 偏空。</div>
+        <div class="k">总分</div><div>五层得分按权重加权；≥62 买入，55–62 偏多观察，47–55 中性观察，40–47 偏空观察，&lt;40 卖出。</div>
+        <div class="k">仓位上限</div><div>max(0, (总分 − 35) × 2)%，上限 90%；仅作上限，不等于建议满仓。</div>
+        <div class="k">观察池</div><div>0.45×20日相对基准超额（标准化）+ 0.20×5日超额 + 0.20×是否站上20日线 + 0.15×是否站上60日线；≥0.55 入买入池，≤−0.30 入卖出池，中间为观察。</div>
+        <div class="k">买卖节点</div><div>L5 的 Camarilla 枢轴（H3/H4 压力、L3/L4 支撑）给出当日执行价；方向由 L4 决定，仓位由 L1+L2 决定。</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="sec-h"><h2>数据与更新</h2></div>
+      <div class="kv">
+        <div class="k">行情</div><div>新浪财经指数（A股/港股/美股指数与美股 ETF）、CBOE（VIX/VIX3M）</div>
+        <div class="k">宏观</div><div>FRED（美债、TIPS、HY OAS、NFCI、净流动性、初请、失业率、工业产出、美元指数）、中国央行/统计局（PMI、M1/M2）、中债估值中心（国债收益率）</div>
+        <div class="k">资金</div><div>上交所融资余额、沪深两市成交额、南向资金（东财沪深港通）、金管局（HIBOR、港元弱方保证）</div>
+        <div class="k">更新节奏</div><div>GitHub Actions 每个交易日北京时间 16:40（A股/港股收盘后）与次日 06:10（美股收盘后）各跑一次；页面每 5 分钟自动拉取最新快照。</div>
+        <div class="k">缺口</div><div>恒生指数/标普500 的 PE 与盈利收益率（免费源不可得）、卖空占比、Put/Call、CTA 仓位、A股涨停家数。缺口项已在各市场底部标注，未用其他指标冒充。</div>
+      </div>
+      <div class="warnbar">本页为自建分析框架的机械化打分，不构成投资建议。所有数值来自公开数据源，规则阈值可自行调整；历史回测尚未进行，权重与阈值需用至少 3 年数据验证后再用于实盘。</div>
+    </div>
+  </div>`;
+}
+
+/* ---------- 组装 ---------- */
+function renderTabs(){
+  const tabs=[['CN','A股框架'],['HK','港股框架'],['US','美股框架'],['S','数据源 API'],['M','框架说明']];
+  document.getElementById('tabs').innerHTML=tabs.map(([k,n],i)=>`<div class="tab${i===0?' on':''}" data-k="${k}">${n}</div>`).join('');
+  document.getElementById('panes').innerHTML = DATA.markets.map(marketPane).join('') + sourcesPane() + methodology();
+  document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
+    document.querySelectorAll('.pane').forEach(x=>x.classList.remove('on'));
+    t.classList.add('on'); document.getElementById('pane-'+t.dataset.k).classList.add('on');
+  });
+  document.querySelector('.pane').classList.add('on');
+}
+
+function renderFoot(){
+  const h=DATA.data_health||{};
+  const st=(DATA.sources||[]); const bad=st.filter(x=>x.status!=='正常');
+  document.getElementById('foot').innerHTML = `数据生成：${DATA.generated_at} ｜ 数据源 ${st.length} 组 / ${h.n_sources||0} 个序列`+
+    (bad.length?` ｜ <span class="amber">${bad.map(x=>x.id+' '+x.status).join('、')}（受影响字段沿用缓存，结论需复核）</span>`:' ｜ 全部数据源本次抓取成功')+
+    `<br>口径说明：各市场数据日期为该市场最近一个已收盘交易日；A股/港股为北京时间收盘后，美股为北京时间次日凌晨收盘后。`;
+}
+
+function render(){
+  renderMeta(); renderNarrative(); renderSummary(); renderBoard(); renderTabs(); renderFoot();
+}
+render();
+
+/* 每 5 分钟拉取最新快照（GitHub Actions 更新后自动切换） */
+setInterval(()=>{
+  fetch('data/snapshot.json?t='+Date.now()).then(r=>r.ok?r.json():null).then(j=>{
+    if(j && j.generated_at && j.generated_at!==DATA.generated_at){ location.reload(); }
+  }).catch(()=>{});
+}, 300000);
+</script>
+</body>
+</html>
