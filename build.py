@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """主构建：抓数 → 打分 → 写 data/*.json → 渲染 index.html"""
 import datetime as dt
+from zoneinfo import ZoneInfo
 import json
 import os
 import sys
@@ -97,7 +98,7 @@ def triggers(m):
 def main():
     sh = build_shared()
     shared_stale = sorted(k for k, v in DF._status.items() if v.get("stale"))
-    out = {"generated_at": dt.datetime.now().strftime("%Y-%m-%d %H:%M"), "markets": []}
+    out = {"generated_at": dt.datetime.now(ZoneInfo("Asia/Shanghai")).strftime("%Y-%m-%d %H:%M") + " 北京时间", "markets": []}
     prev_path = os.path.join(BASE, "data", "snapshot.json")
     prev = {}
     if os.path.exists(prev_path):
