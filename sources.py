@@ -68,6 +68,12 @@ NOT_CONNECTED = [
 ]
 
 
+def _bj(ts):
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+    return dt.datetime.fromtimestamp(ts, ZoneInfo("Asia/Shanghai")).strftime("%m-%d %H:%M")
+
+
 def status(status_map):
     """按本次抓取结果给每个数据源打状态"""
     out = []
@@ -80,6 +86,14 @@ def status(status_map):
             st = "回退缓存"
         else:
             st = "正常"
-        out.append({**{k: v for k, v in s.items() if k != "keys"}, "status": st,
+        items = []
+        for k in s["keys"]:
+            v = status_map.get(k)
+            ok = bool(v) and not v.get("stale")
+            ts = v.get("ts") if v else None
+            items.append({"k": k, "ok": ok,
+                          "ts": _bj(ts) if ts else None,
+                          "err": (v or {}).get("err") or (None if v else "本次未请求到")})
+        out.append({**{k: v for k, v in s.items() if k != "keys"}, "status": st, "items": items,
                     "stale_n": len(stale), "total": len(s["keys"]), "stale_keys": stale})
     return out

@@ -193,6 +193,16 @@ footer{margin-top:34px;border-top:1px solid var(--line);padding-top:14px;font-si
 .src-table .u{font-family:var(--mono);font-size:10.5px;color:#7dd3fc;word-break:break-all}
 .st-ok{color:var(--up)} .st-bad{color:var(--amber)}
 
+.srcall{margin-top:34px}
+.srcgrp{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.srcgrp .gh{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:8px}
+.srcgrp .gh b{color:var(--text)} .srcgrp .gh span{font-size:11.5px;color:var(--dim)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.dc{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;padding:3px 8px;border-radius:5px;border:1px solid;cursor:default}
+.dc.ok{color:#16c784;border-color:rgba(22,199,132,.45);background:rgba(22,199,132,.10)}
+.dc.bad{color:#ea3943;border-color:rgba(234,57,67,.5);background:rgba(234,57,67,.12)}
+.dc i{display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:5px;vertical-align:1px}
+.legend{font-size:11.5px;color:var(--dim);display:flex;gap:14px;align-items:center}
 </style>
 </head>
 <body>
@@ -218,6 +228,11 @@ footer{margin-top:34px;border-top:1px solid var(--line);padding-top:14px;font-si
 
   <div class="tabs" id="tabs"></div>
   <div id="panes"></div>
+
+  <section class="srcall">
+    <div class="sec-h"><h2>数据源 · 抓取状态</h2><span class="hint legend"><span class="dc ok"><i></i>正常更新</span><span class="dc bad"><i></i>未能正常抓取（沿用缓存/未取到/未接入）</span>鼠标悬停看更新时间与错误</span></div>
+    <div id="srcAll"></div>
+  </section>
 
   <footer id="foot"></footer>
 </div>
@@ -514,8 +529,25 @@ function renderFoot(){
     `<br>口径说明：各市场数据日期为该市场最近一个已收盘交易日；A股/港股为北京时间收盘后，美股为北京时间次日凌晨收盘后。`;
 }
 
+function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function renderSrcAll(){
+  const src=DATA.sources||[];
+  let okN=0,badN=0;
+  const html=src.map(s=>{
+    const items=s.items||[];
+    const ok=items.filter(x=>x.ok).length; okN+=ok; badN+=items.length-ok;
+    const chips=items.map(x=>`<span class="dc ${x.ok?'ok':'bad'}" title="${esc(x.ok?('更新于 '+x.ts+' 北京时间'):('抓取失败：'+(x.err||'')+(x.ts?'；沿用 '+x.ts+' 缓存':'')))}"><i></i>${esc(x.k)}</span>`).join('');
+    return `<div class="srcgrp"><div class="gh"><b>${s.id} · ${esc(s.name)}</b><span class="${ok===items.length?'up':'down'}">${ok}/${items.length} 正常 · ${esc(s.freq)}</span></div><div class="chips">${chips}</div></div>`;
+  }).join('');
+  const nc=(DATA.not_connected||[]).map(n=>`<span class="dc bad" title="${esc(n.why)}"><i></i>${esc(n.name)}</span>`).join('');
+  document.getElementById('srcAll').innerHTML =
+    `<div class="srcgrp"><div class="gh"><b>汇总</b><span><span class="up">${okN} 个正常</span> ／ <span class="down">${badN} 个异常</span> ／ 未接入 ${(DATA.not_connected||[]).length} 项 ｜ 生成于 ${esc(DATA.generated_at)}</span></div></div>`+
+    html+
+    (nc?`<div class="srcgrp"><div class="gh"><b>未接入（无稳定免费接口）</b><span class="down">${(DATA.not_connected||[]).length} 项</span></div><div class="chips">${nc}</div></div>`:'');
+}
+
 function render(){
-  renderMeta(); renderNarrative(); renderSummary(); renderBoard(); renderTabs(); renderFoot();
+  renderMeta(); renderNarrative(); renderSummary(); renderBoard(); renderTabs(); renderSrcAll(); renderFoot();
 }
 render();
 

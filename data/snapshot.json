@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-17 12:35 北京时间",
+ "generated_at": "2026-12-17 12:46 北京时间",
  "markets": [
   {
    "code": "CN",
@@ -2189,6 +2189,62 @@
    "freq": "日频（收盘后）",
    "key": "免 Key",
    "status": "正常",
+   "items": [
+    {
+     "k": "cn_sh000001",
+     "ok": true,
+     "ts": "12-17 10:59",
+     "err": null
+    },
+    {
+     "k": "cn_sh000300",
+     "ok": true,
+     "ts": "12-17 11:08",
+     "err": null
+    },
+    {
+     "k": "cn_sh000016",
+     "ok": true,
+     "ts": "12-17 11:08",
+     "err": null
+    },
+    {
+     "k": "cn_sh000905",
+     "ok": true,
+     "ts": "12-17 11:08",
+     "err": null
+    },
+    {
+     "k": "cn_sh000852",
+     "ok": true,
+     "ts": "12-17 11:08",
+     "err": null
+    },
+    {
+     "k": "cn_sz399006",
+     "ok": true,
+     "ts": "12-17 11:08",
+     "err": null
+    },
+    {
+     "k": "cn_sh000688",
+     "ok": true,
+     "ts": "12-17 11:08",
+     "err": null
+    },
+    {
+     "k": "cn_sh000015",
+     "ok": true,
+     "ts": "12-17 11:08",
+     "err": null
+    },
+    {
+     "k": "cn_sh000922",
+     "ok": true,
+     "ts": "12-17 11:08",
+     "err": null
+    }
+   ],
    "stale_n": 0,
    "total": 9,
    "stale_keys": []
@@ -2202,6 +2258,50 @@
    "freq": "日频（收盘后）",
    "key": "免 Key",
    "status": "正常",
+   "items": [
+    {
+     "k": "hk_HSI",
+     "ok": true,
+     "ts": "12-17 10:59",
+     "err": null
+    },
+    {
+     "k": "hk_HSTECH",
+     "ok": true,
+     "ts": "12-17 11:09",
+     "err": null
+    },
+    {
+     "k": "hk_HSCEI",
+     "ok": true,
+     "ts": "12-17 11:09",
+     "err": null
+    },
+    {
+     "k": "hk_HSCGSI",
+     "ok": true,
+     "ts": "12-17 11:09",
+     "err": null
+    },
+    {
+     "k": "hk_HSHDYI",
+     "ok": true,
+     "ts": "12-17 11:09",
+     "err": null
+    },
+    {
+     "k": "hk_HSHCI",
+     "ok": true,
+     "ts": "12-17 11:09",
+     "err": null
+    },
+    {
+     "k": "hk_HSAHP",
+     "ok": true,
+     "ts": "12-17 11:09",
+     "err": null
+    }
+   ],
    "stale_n": 0,
    "total": 7,
    "stale_keys": []
@@ -2215,6 +2315,98 @@
    "freq": "日频（美股收盘后）",
    "key": "免 Key",
    "status": "正常",
+   "items": [
+    {
+     "k": "us_INX",
+     "ok": true,
+     "ts": "12-17 10:59",
+     "err": null
+    },
+    {
+     "k": "us_IXIC",
+     "ok": true,
+     "ts": "12-17 11:09",
+     "err": null
+    },
+    {
+     "k": "us_NDX",
+     "ok": true,
+     "ts": "12-17 11:09",
+     "err": null
+    },
+    {
+     "k": "usetf_SPY",
+     "ok": true,
+     "ts": "12-17 10:59",
+     "err": null
+    },
+    {
+     "k": "usetf_RSP",
+     "ok": true,
+     "ts": "12-17 11:09",
+     "err": null
+    },
+    {
+     "k": "usetf_IWM",
+     "ok": true,
+     "ts": "12-17 11:09",
+     "err": null
+    },
+    {
+     "k": "usetf_SOXX",
+     "ok": true,
+     "ts": "12-17 11:09",
+     "err": null
+    },
+    {
+     "k": "usetf_XLU",
+     "ok": true,
+     "ts": "12-17 11:09",
+     "err": null
+    },
+    {
+     "k": "usetf_XLP",
+     "ok": true,
+     "ts": "12-17 11:09",
+     "err": null
+    },
+    {
+     "k": "usetf_XLY",
+     "ok": true,
+     "ts": "12-17 11:09",
+     "err": null
+    },
+    {
+     "k": "usetf_NVDA",
+     "ok": true,
+     "ts": "12-17 11:09",
+     "err": null
+    },
+    {
+     "k": "usetf_GLD",
+     "ok": true,
+     "ts": "12-17 11:09",
+     "err": null
+    },
+    {
+     "k": "usetf_TLT",
+     "ok": true,
+     "ts": "12-17 11:09",
+     "err": null
+    },
+    {
+     "k": "usetf_HYG",
+     "ok": true,
+     "ts": "12-17 11:09",
+     "err": null
+    },
+    {
+     "k": "usetf_IEF",
+     "ok": true,
+     "ts": "12-17 11:09",
+     "err": null
+    }
+   ],
    "stale_n": 0,
    "total": 15,
    "stale_keys": []
@@ -2228,6 +2420,110 @@
    "freq": "日/周/月频",
    "key": "免 Key",
    "status": "正常",
+   "items": [
+    {
+     "k": "fred_DGS10",
+     "ok": true,
+     "ts": "12-17 10:55",
+     "err": null
+    },
+    {
+     "k": "fred_DGS2",
+     "ok": true,
+     "ts": "12-17 11:02",
+     "err": null
+    },
+    {
+     "k": "fred_T10Y2Y",
+     "ok": true,
+     "ts": "12-17 11:02",
+     "err": null
+    },
+    {
+     "k": "fred_T10Y3M",
+     "ok": true,
+     "ts": "12-17 11:03",
+     "err": null
+    },
+    {
+     "k": "fred_DFII10",
+     "ok": true,
+     "ts": "12-17 11:02",
+     "err": null
+    },
+    {
+     "k": "fred_BAMLH0A0HYM2",
+     "ok": true,
+     "ts": "12-17 11:03",
+     "err": null
+    },
+    {
+     "k": "fred_DTWEXBGS",
+     "ok": true,
+     "ts": "12-17 11:03",
+     "err": null
+    },
+    {
+     "k": "fred_WALCL",
+     "ok": true,
+     "ts": "12-17 11:03",
+     "err": null
+    },
+    {
+     "k": "fred_WTREGEN",
+     "ok": true,
+     "ts": "12-17 11:03",
+     "err": null
+    },
+    {
+     "k": "fred_RRPONTSYD",
+     "ok": true,
+     "ts": "12-17 11:03",
+     "err": null
+    },
+    {
+     "k": "fred_NFCI",
+     "ok": true,
+     "ts": "12-17 11:03",
+     "err": null
+    },
+    {
+     "k": "fred_ICSA",
+     "ok": true,
+     "ts": "12-17 11:04",
+     "err": null
+    },
+    {
+     "k": "fred_UNRATE",
+     "ok": true,
+     "ts": "12-17 11:04",
+     "err": null
+    },
+    {
+     "k": "fred_INDPRO",
+     "ok": true,
+     "ts": "12-17 11:04",
+     "err": null
+    },
+    {
+     "k": "fred_THREEFYTP10",
+     "ok": true,
+     "ts": "12-17 11:04",
+     "err": null
+    },
+    {
+     "k": "fred_DEXCHUS",
+     "ok": true,
+     "ts": "12-17 11:02",
+     "err": null
+    },
+    {
+     "k": "fred_DEXHKUS",
+     "ok": true,
+     "ts": "12-17 10:55",
+     "err": null
+    }
+   ],
    "stale_n": 0,
    "total": 17,
    "stale_keys": []
@@ -2241,6 +2537,20 @@
    "freq": "日频（美股收盘后）",
    "key": "免 Key",
    "status": "正常",
+   "items": [
+    {
+     "k": "cboe_VIX",
+     "ok": true,
+     "ts": "12-17 10:55",
+     "err": null
+    },
+    {
+     "k": "cboe_VIX3M",
+     "ok": true,
+     "ts": "12-17 11:08",
+     "err": null
+    }
+   ],
    "stale_n": 0,
    "total": 2,
    "stale_keys": []
@@ -2254,6 +2564,14 @@
    "freq": "日频（港股收盘后）",
    "key": "免 Key",
    "status": "正常",
+   "items": [
+    {
+     "k": "hkma",
+     "ok": true,
+     "ts": "12-17 10:55",
+     "err": null
+    }
+   ],
    "stale_n": 0,
    "total": 1,
    "stale_keys": []
@@ -2267,6 +2585,14 @@
    "freq": "日频",
    "key": "免 Key",
    "status": "正常",
+   "items": [
+    {
+     "k": "cn_bond",
+     "ok": true,
+     "ts": "12-17 11:08",
+     "err": null
+    }
+   ],
    "stale_n": 0,
    "total": 1,
    "stale_keys": []
@@ -2280,6 +2606,20 @@
    "freq": "日频（部分周更）",
    "key": "免 Key",
    "status": "正常",
+   "items": [
+    {
+     "k": "cn_pe",
+     "ok": true,
+     "ts": "12-17 11:08",
+     "err": null
+    },
+    {
+     "k": "cn_div",
+     "ok": true,
+     "ts": "12-17 11:08",
+     "err": null
+    }
+   ],
    "stale_n": 0,
    "total": 2,
    "stale_keys": []
@@ -2293,6 +2633,20 @@
    "freq": "日频",
    "key": "免 Key",
    "status": "正常",
+   "items": [
+    {
+     "k": "cn_turnover",
+     "ok": true,
+     "ts": "12-17 10:59",
+     "err": null
+    },
+    {
+     "k": "cn_margin",
+     "ok": true,
+     "ts": "12-17 11:08",
+     "err": null
+    }
+   ],
    "stale_n": 0,
    "total": 2,
    "stale_keys": []
@@ -2306,6 +2660,14 @@
    "freq": "日频",
    "key": "免 Key",
    "status": "正常",
+   "items": [
+    {
+     "k": "cn_turnover",
+     "ok": true,
+     "ts": "12-17 10:59",
+     "err": null
+    }
+   ],
    "stale_n": 0,
    "total": 1,
    "stale_keys": []
@@ -2319,6 +2681,14 @@
    "freq": "日频",
    "key": "免 Key",
    "status": "正常",
+   "items": [
+    {
+     "k": "hk_south",
+     "ok": true,
+     "ts": "12-17 11:09",
+     "err": null
+    }
+   ],
    "stale_n": 0,
    "total": 1,
    "stale_keys": []
@@ -2332,6 +2702,14 @@
    "freq": "月频",
    "key": "免 Key",
    "status": "正常",
+   "items": [
+    {
+     "k": "cn_money",
+     "ok": true,
+     "ts": "12-17 11:08",
+     "err": null
+    }
+   ],
    "stale_n": 0,
    "total": 1,
    "stale_keys": []
@@ -2345,6 +2723,14 @@
    "freq": "月频",
    "key": "免 Key",
    "status": "正常",
+   "items": [
+    {
+     "k": "cn_pmi",
+     "ok": true,
+     "ts": "12-17 11:08",
+     "err": null
+    }
+   ],
    "stale_n": 0,
    "total": 1,
    "stale_keys": []
@@ -2358,6 +2744,14 @@
    "freq": "日频",
    "key": "免 Key",
    "status": "正常",
+   "items": [
+    {
+     "k": "usdcny",
+     "ok": true,
+     "ts": "12-17 10:56",
+     "err": null
+    }
+   ],
    "stale_n": 0,
    "total": 1,
    "stale_keys": []
