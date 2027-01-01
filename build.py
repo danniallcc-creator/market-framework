@@ -102,6 +102,101 @@ def triggers(m):
     ]
 
 
+def build_console(sh, markets):
+    """把实时宏观与盘面读数翻译成『信号 → 状态 → 操盘动作』操作台。"""
+    by_code = {m["code"]: m for m in markets}
+    cn, hk, us = by_code["CN"], by_code["HK"], by_code["US"]
+
+    def find_item(m, kw):
+        for l in m["layers"]:
+            for it in l["items"]:
+                if kw in it["name"]:
+                    return it
+        return {}
+
+    it_cn10 = find_item(cn, "十年期国债收益率")
+    it_turn = find_item(cn, "两市成交额")
+    it_marg = find_item(cn, "融资余额")
+    it_spx200 = find_item(us, "标普500 vs 200日线")
+    it_ixic200 = find_item(us, "纳指综合指数 vs 200日线")
+
+    dxy = sh.get("dxy") or 0
+    dxy_chg = sh.get("dxy_chg") or 0
+    cny = sh.get("cny") or 0
+    cny_chg = sh.get("cny_chg") or 0
+    us10 = sh.get("us10") or 0
+    cn10_val = float(str(it_cn10.get("value", "0")).replace("%", "") or 0)
+    turn_val = float(str(it_turn.get("value", "0")).replace("万亿", "") or 0)
+    sh_close = cn["bench"]["close"]
+    kc = next((a for a in cn.get("alt", []) if "科创50" in a.get("name", "")), None)
+    ixic = next((a for a in us.get("alt", []) if "纳指综合" in a.get("name", "")), None)
+
+    spx_above200 = it_spx200.get("score", 0) > 0
+    ixic_above200 = it_ixic200.get("score", 0) > 0
+
+    return {
+        "cny_spot": round(cny, 4) if cny else None,
+        "rows": [
+            {
+                "signal": "美元广义指数（FRED）",
+                "reading": f"{dxy:.1f}（20日 {dxy_chg:+.2f}%）",
+                "anchor": "20日涨幅 > +0.5% 视为美元冲高段",
+                "status": "冲高压制" if dxy_chg > 0.5 else ("回落缓和" if dxy_chg < -0.5 else "高位盘整"),
+                "tone": "down" if dxy_chg > 0.5 else ("up" if dxy_chg < -0.5 else "amber"),
+                "action": "美元冲高阶段不加成长，只守红利与机动现金；待20日转负后再考虑给成长加一份。",
+            },
+            {
+                "signal": "人民币汇率（在岸即期）",
+                "reading": f"{cny:.4f}（20日 {cny_chg:+.2f}%）",
+                "anchor": "6.69–6.73 观察带 ｜ 2027年末基准锚 6.48",
+                "status": "强于观察带下沿" if cny and cny < 6.69 else ("观察带内" if cny <= 6.73 else "走贬压力"),
+                "tone": "up" if cny and cny < 6.69 else ("amber" if cny <= 6.73 else "down"),
+                "action": "汇率偏强说明外资流出压力不大、外部约束主要在利差；未重回走贬前中资红利与内需底仓拿住，科技仍按区间做。",
+            },
+            {
+                "signal": "10年期美债收益率",
+                "reading": f"{us10:.2f}%",
+                "anchor": "5.00% 多空分界 ｜ 4.80% 估值修复锚",
+                "status": "已上破 5.0%" if us10 >= 5.0 else ("回落修复区" if us10 < 4.8 else "临界高位"),
+                "tone": "down" if us10 >= 5.0 else ("up" if us10 < 4.8 else "amber"),
+                "action": "美债站在 5% 上方全球贴现率承压，减/控美股纳指与港股科技长久期仓位；回落 4.8% 以下再谈估值修复。",
+            },
+            {
+                "signal": "10年期中国国债收益率",
+                "reading": f"{cn10_val:.2f}%（{it_cn10.get('delta', '')}）",
+                "anchor": "合理区间 1.45%–1.50% ｜ 1.55% 分批配置锚",
+                "status": "已触及 1.55% 配置锚" if cn10_val >= 1.55 else ("超涨勿追" if cn10_val < 1.45 else "合理区间内"),
+                "tone": "up" if cn10_val >= 1.55 else ("amber" if cn10_val < 1.45 else "neutral"),
+                "action": "债牛不追高，回到 1.55% 附近可分批建第一笔利率债/高股息防守仓；降息或政策利率换锚落地兑现一份。",
+            },
+            {
+                "signal": "A股成交额 & 沪市融资余额",
+                "reading": f"成交 {it_turn.get('value', '—')} · 融资 {it_marg.get('value', '—')}（{it_marg.get('delta', '')}）",
+                "anchor": "反转门槛 1.65万亿 ｜ 观察两融去化是否到位",
+                "status": "放量达标" if turn_val >= 1.65 else "缩量存量博弈",
+                "tone": "up" if turn_val >= 1.65 else "amber",
+                "action": "成交未站上 1.65 万亿前，任何成长股反弹均按存量轮动处理（高抛低吸不恋战）；等两融充分去化再做左侧重仓。",
+            },
+            {
+                "signal": "上证 3,550 & 科创50 20日线",
+                "reading": f"上证 {sh_close:.0f}（距3550 {sh_close - 3550:+.0f}点）" + (f" · 科创50 {kc['close']:.0f}/MA20 {kc['ma20']:.0f}" if kc else ""),
+                "anchor": "上证 3,550 防守位 ｜ 科创50 20日解套线",
+                "status": "跌破 3,550" if sh_close < 3550 else ("距支撑较近" if sh_close < 3630 else "支撑上方"),
+                "tone": "down" if sh_close < 3550 else ("amber" if sh_close < 3630 else "up"),
+                "action": "守住 3,550 保留红利底仓；跌破 3,550 且融资继续回落则先减不加；科创50 收复 20 日线前半导体只回收现金不追涨。",
+            },
+            {
+                "signal": "标普500 & 纳指综合 200日线",
+                "reading": f"标普 {us['bench']['close']:.0f}/{it_spx200.get('delta', '').replace('200日线 ', 'MA200 ')}" + (f" · 纳指综合 {ixic['close']:.0f}/{it_ixic200.get('delta', '').replace('200日线 ', 'MA200 ')}" if ixic else ""),
+                "anchor": "200日牛熊分界线 + 观察池宽度",
+                "status": "双双站上 200日线" if (spx_above200 and ixic_above200) else ("双双跌破 200日线" if (not spx_above200 and not ixic_above200) else "指数分化"),
+                "tone": "up" if (spx_above200 and ixic_above200) else ("down" if (not spx_above200 and not ixic_above200) else "amber"),
+                "action": "跌破 200 日线且宽度偏弱时反弹先当反抽，严守仓位上限；待标普与纳指综合重新站稳 200 日线后再打第二笔。",
+            },
+        ],
+    }
+
+
 def main():
     sh = build_shared()
     shared_stale = sorted(k for k, v in DF._status.items() if v.get("stale"))
@@ -145,6 +240,7 @@ def main():
     stale = {k: v for k, v in DF._status.items() if v.get("stale")}
     out["data_health"] = {"stale_keys": list(stale.keys()), "n_sources": len(DF._status)}
     out["narrative"] = N.build(out["markets"])
+    out["console"] = build_console(sh, out["markets"])
     out["sources"] = S.status(DF._status)
     out["not_connected"] = S.NOT_CONNECTED
     DF.save_seed(["cn_pmi_nbs", "val_HKHSI", "val_SP500", "hk_short", "cboe_pc", "cftc_sp500", "cn_breadth", "cn_pe", "cn_div", "hk_south", "cn_pmi", "cn_money", "cn_bond", "cn_margin", "cn_turnover", "usdcny", "hkma"])

@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
 <title>载堉视界-2027年三市场五层看盘框架数据看板 · 每日收盘盘点</title>
 <style>
 :root{
@@ -203,6 +205,26 @@ footer{margin-top:34px;border-top:1px solid var(--line);padding-top:14px;font-si
 .dc.bad{color:#ea3943;border-color:rgba(234,57,67,.5);background:rgba(234,57,67,.12)}
 .dc i{display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:5px;vertical-align:1px}
 .legend{font-size:11.5px;color:var(--dim);display:flex;gap:14px;align-items:center}
+
+/* 2027 console & closed-loop execution */
+.ctbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.ctbl th,.ctbl td{padding:9px 11px;border-bottom:1px solid #16202b;text-align:left;vertical-align:top}
+.ctbl th{color:var(--dim);font-weight:550;font-size:11.5px;background:var(--panel2)}
+.ctbl tr:last-child td{border-bottom:none}
+.sbadge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid;white-space:nowrap}
+.sbadge.up{color:var(--up);border-color:rgba(22,199,132,.45);background:rgba(22,199,132,.10)}
+.sbadge.down{color:var(--down);border-color:rgba(234,57,67,.5);background:rgba(234,57,67,.12)}
+.sbadge.amber{color:var(--amber);border-color:rgba(240,185,11,.45);background:rgba(240,185,11,.10)}
+.sbadge.neutral{color:var(--mu);border-color:var(--line2);background:var(--panel2)}
+.chainbar{margin-top:10px;padding:10px 14px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);
+  font-size:12px;color:var(--mu);display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+.chainbar b{color:var(--tx)}
+.rbox{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:14px}
+.rbox h3{margin:0 0 6px;font-size:14px;color:var(--tx);display:flex;align-items:center;gap:8px}
+.rbox p{margin:0;font-size:12.5px;color:#b9c4d0;line-height:1.65}
+.shocktag{display:inline-block;font-size:10.5px;padding:1px 6px;border-radius:4px;color:var(--down);
+  border:1px solid rgba(234,57,67,.45);background:rgba(234,57,67,.10);margin-right:5px;font-weight:600}
+.tbl-scroll{overflow-x:auto}
 </style>
 </head>
 <body>
@@ -210,7 +232,7 @@ footer{margin-top:34px;border-top:1px solid var(--line);padding-top:14px;font-si
   <header class="top">
     <div class="brand">
       <h1>载堉视界-2027年三市场五层看盘框架数据看板</h1>
-      <div class="sub">A股 · 港股 · 美股（标普500 / 纳指）｜ 宏观定仓位 → 资金定趋势 → 情绪定方法 → 点位定价格</div>
+      <div class="sub">A股 · 港股 · 美股（标普500 / 纳指综合指数）｜ 宏观定仓位 → 资金定趋势 → 情绪定方法 → 点位定价格 → 纪律定执行</div>
     </div>
     <div class="meta" id="meta"></div>
   </header>
@@ -226,6 +248,8 @@ footer{margin-top:34px;border-top:1px solid var(--line);padding-top:14px;font-si
     <div class="board" id="board"></div>
   </section>
 
+  <section id="consoleSec"></section>
+
   <div class="tabs" id="tabs"></div>
   <div id="panes"></div>
 
@@ -238,7 +262,7 @@ footer{margin-top:34px;border-top:1px solid var(--line);padding-top:14px;font-si
 </div>
 
 <script>
-const DATA = /*__DATA__*/null;
+let DATA = /*__DATA__*/null;
 
 const CN = {buy:'买入', lean_buy:'偏多·观察', neutral:'中性·观察', lean_sell:'偏空·观察', sell:'卖出'};
 const VCOLOR = {buy:'var(--up)', lean_buy:'var(--up)', neutral:'var(--amber)', lean_sell:'var(--down)', sell:'var(--down)'};
@@ -331,13 +355,13 @@ function bucketBlock(m){
 
 function singleLevelsCard(b, titlePrefix){
   const p=b.piv_next, pv=b.piv;
-  const lv=(k,v,cl,lab)=>`<div class="lv ${cl}"><div class="k"><span>${k}</span><span>${lab||''}</span></div><div class="v">${fmt(v, v>1000?0:2)}</div></div>`;
+  const lv=(k,v,cl,lab)=>`<div class="lv ${cl}"><div class="k"><span>${k}</span><span>${lab||''}</span></div><div class="v">${typeof v==='string'?v:fmt(v, v>1000?0:2)}</div></div>`;
   return `<div class="layer"><div class="lh"><div class="t"><span class="nm">${titlePrefix||b.name} · 技术点位 · 下一交易日枢轴（Camarilla）</span>
     <span class="role">由 ${b.date} 的 H/L/C 计算；H3/H4 为压力，L3/L4 为支撑</span></div>
     <div class="rt"><span class="w">收盘 ${fmt(b.close,b.close>1000?0:2)}</span></div></div>
     <div class="levels">
       ${lv('H4 强压力',p.h4,'res')}${lv('H3 压力',p.h3,'res')}${lv('枢轴 P',p.p,'')}${lv('L3 支撑',p.l3,'sup')}${lv('L4 强支撑',p.l4,'sup')}
-      ${lv('20日线',b.ma20,'ma','解套线近似')}${lv('60日线',b.ma60,'ma','趋势线')}${lv('52周高',b.hi52,'ma')}${lv('距52周高',b.off52+'%','ma')}
+      ${lv('20日线',b.ma20,'ma','解套线近似')}${lv('60日线',b.ma60,'ma','趋势线')}${lv('52周高',b.hi52,'ma')}${lv('距52周高',sgn(b.off52)+'%','ma')}
     </div>
     <div class="lh" style="border-top:1px solid var(--line);border-bottom:none">
       <div class="role">今日收盘在昨日枢轴区间中的位置：${b.close>=pv.h3?'H3 上方（强）':b.close>=pv.p?'枢轴与 H3 之间':b.close>=pv.l3?'枢轴与 L3 之间':'L3 下方（弱）'}；20日涨跌 <span class="${cls(b.chg20)} mono">${sgn(b.chg20)}%</span>，20日最大回撤 <span class="mono">${sgn(b.dd20)}%</span></div>
@@ -355,7 +379,7 @@ function levelsBlock(m){
 
 function marketPane(m){
   const v=m.verdict;
-  const altBar=(m.alt||[]).map(a=>`<span class="chip" style="margin:6px 6px 0 0">${a.name}${a.code?` <span class="mu mono">${a.code}</span>`:''} <b class="mono">${fmt(a.close,a.close>1000?0:2)}</b> <span class="mono ${cls(a.chg1)}">${sgn(a.chg1)}%</span> <span class="mu mono">20日 ${sgn(a.chg20)}%</span></span>`).join('');
+  const altBar=(m.alt||[]).map(a=>`<span class="chip" style="margin:6px 6px 0 0">${a.name}${(a.code&&!String(a.name).includes(a.code))?` <span class="mu mono">${a.code}</span>`:''} <b class="mono">${fmt(a.close,a.close>1000?0:2)}</b> <span class="mono ${cls(a.chg1)}">${sgn(a.chg1)}%</span> <span class="mu mono">20日 ${sgn(a.chg20)}%</span></span>`).join('');
   return `<div class="pane" id="pane-${m.code}">
     ${m.partial?`<div class="warnbar">数据回退：${(m.stale_keys||[]).join('、')} 本次抓取失败或超时，相关指标沿用上一版缓存，读数可能滞后；本市场结论请按“需复核”处理，不要直接执行。</div>`:''}
     <div class="dhead">
@@ -484,14 +508,15 @@ function methodology(){
     </div>
 
     <div class="card" style="margin-top:14px">
-      <div class="sec-h"><h2>与老姚四层看盘法的对应</h2></div>
-      <table class="mtable"><thead><tr><th>老姚层级</th><th>看什么</th><th>在本框架中的位置</th></tr></thead><tbody>
-        <tr><td>初级（交易员）</td><td>均线、量能、颈线、枢轴点</td><td>L5 的 Camarilla 枢轴、20/60日线、回撤率</td></tr>
-        <tr><td>中级（基金经理）</td><td>权重与风格：上证50/沪深300、红利、中证1000、双创</td><td>L4 的双创/红利/中证1000 相对强弱 + 观察池排序</td></tr>
-        <tr><td>高级（操盘手）</td><td>风向标个股、题材扩散、对手盘</td><td>L5 的风险偏好（创业板vs上证）、美股的 NVDA/SOXX</td></tr>
-        <tr><td>核心① 资金方向</td><td>主权重、防守、敲边鼓、经济热度</td><td>L4（含成交额 1.65 万亿阈值、融资余额）</td></tr>
-        <tr><td>核心② 情绪方向</td><td>题材温度、轮动速度、回撤率</td><td>L5（中证1000回撤率、VIX期限结构、200日线宽度）</td></tr>
-        <tr><td>宏观（定仓位）</td><td>汇率、中美利差、美债、政策</td><td>L1 + L2</td></tr>
+      <div class="sec-h"><h2>与老姚看盘+操盘体系的对应</h2></div>
+      <table class="mtable"><thead><tr><th>层级 / 模块</th><th>看什么 / 做什么</th><th>在本看板中的位置</th></tr></thead><tbody>
+        <tr><td>初级（交易员）</td><td>均线、量能、颈线、枢轴点</td><td>L5 的 Camarilla 枢轴（含标普与纳指综合双卡）、20/60/200日线、回撤率</td></tr>
+        <tr><td>中级（基金经理）</td><td>权重与风格：上证50/沪深300、红利、中证1000、双创、纳指综合</td><td>L4 的双创/红利/中证1000、恒科/消费、纳指综合/标普相对强弱 + 观察池排序</td></tr>
+        <tr><td>高级（操盘手）</td><td>风向标个股、题材扩散、对手盘与卖空拥挤度</td><td>L5 的 A股涨跌家数/涨跌停、港股卖空占比与VHSI、美股 CBOE Put/Call 与 CFTC 持仓</td></tr>
+        <tr><td>核心① 资金方向</td><td>主权重、防守、敲边鼓、经济热度</td><td>L4（含两市成交 1.65 万亿阈值、融资余额、南向资金、CFTC 期货仓位）</td></tr>
+        <tr><td>核心② 情绪方向</td><td>题材温度、轮动速度、隐含波动率、回撤率</td><td>L5（A股涨跌停与热度、港股 VHSI/卖空、美股 VIX 期限结构与 Put/Call）</td></tr>
+        <tr><td>宏观（定仓位）</td><td>汇率、中美利差、美债、官方与标普 PMI、政策</td><td>L1 + L2 + 首页「2027 宏观信号 → 操盘动作翻译台」</td></tr>
+        <tr><td>执行闭环（操盘纪律）</td><td>四分之一轮转仓位、卖出三节点、可以败不认输</td><td>「操盘闭环 · 2027汇率」专页 + 各市场加仓/减仓/止损触发条件</td></tr>
       </tbody></table>
     </div>
 
@@ -521,17 +546,158 @@ function methodology(){
   </div>`;
 }
 
+/* ---------- 2027 实时操作台 + 操盘闭环与汇率月度路径 ---------- */
+function renderConsole(){
+  const c=DATA.console; const el=document.getElementById('consoleSec');
+  if(!c||!c.rows){el.innerHTML='';return;}
+  const rows=c.rows.map(r=>`<tr>
+    <td><b>${esc(r.signal)}</b></td>
+    <td class="mono">${esc(r.reading)}</td>
+    <td class="mu">${esc(r.anchor)}</td>
+    <td><span class="sbadge ${r.tone||'neutral'}">${esc(r.status)}</span></td>
+    <td>${esc(r.action)}</td>
+  </tr>`).join('');
+  el.innerHTML=`
+    <div class="sec-h"><h2>2027 宏观信号 → 操盘动作翻译台</h2><span class="hint">每日收盘自动比对 7 组关键阈值，把宏观与技术读数直接翻译成加减仓动作</span></div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <div class="tbl-scroll"><table class="ctbl">
+        <colgroup><col style="width:17%"><col style="width:21%"><col style="width:19%"><col style="width:11%"><col style="width:32%"></colgroup>
+        <thead><tr><th>关键信号</th><th>最新读数</th><th>多空分界 / 参考锚</th><th>当前状态</th><th>对应操盘动作</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+    </div>
+    <div class="chainbar">
+      <span><b>完整操作链闭环：</b>看盘四步（宏观定仓位 → 资金定趋势 → 情绪定方法 → 点位定价格） ⟶ 下单三律（四分之一轮转仓位 · 卖出三节点 · 可以败不认输）</span>
+      <a href="javascript:void(0)" onclick="switchTab('OP')">查看操盘闭环与 2027 汇率双轨路径 →</a>
+    </div>`;
+}
+
+const FX2027 = [
+  {m:'1月', b:6.70, s:6.70, br:'6.66–6.74', sr:'6.66–6.74', d:0.00, be:'春节（2/6）前出口商集中结汇 vs 1/26–27 FOMC（摩根大通、大摩预计加息25bp）', se:'维持基准；年初结汇高峰对冲加息，地缘风险尚未定价'},
+  {m:'2月', b:6.68, s:6.69, br:'6.64–6.72', sr:'6.64–6.73', d:0.01, be:'节后结汇季节性回落；中国 1–2 月经济数据“开门红”检验', se:'节后结汇回落，开始计入微幅外部溢价'},
+  {m:'3月', b:6.72, s:6.74, br:'6.68–6.76', sr:'6.69–6.79', d:0.02, be:'拐点①：3/16–17 FOMC 再加息 + 美国约3月触及债务上限 + 全国两会', se:'FOMC 加息叠加债务上限触顶与外部博弈试探，美元偏强'},
+  {m:'4月', b:6.73, s:6.76, br:'6.69–6.76', sr:'6.71–6.82', d:0.03, be:'4/27–28 FOMC（大摩预计第三次加息，低信心）；法国总统大选首轮', se:'欧元区政局推升美元，市场提前对冲二季度风险窗口'},
+  {m:'5月', b:6.70, s:6.78, br:'6.66–6.74', sr:'6.72–6.86', d:0.08, be:'拐点②（基准）：法国大选落地，市场开始交易美联储“加息终点”，美元见顶回落', se:'拐点②（修正）：基准美元见顶回落被风险溢价抵消，汇率不降反升（本月无 FOMC）'},
+  {m:'6月', b:6.68, s:6.77, br:'6.64–6.72', sr:'6.71–6.84', d:0.09, be:'6/8–9 FOMC + 点阵图确认暂停；港股中资股分红购汇季开启', se:'分红购汇逆风叠加摩擦常态化，暂难享受暂停加息红利'},
+  {m:'7月', b:6.66, s:6.82, br:'6.62–6.70', sr:'6.75–6.95', d:0.16, be:'分红购汇高峰与美元回落对冲；7/27–28 FOMC', se:'分红购汇高峰叠加企业提前锁汇，汇率向 6.90 靠近'},
+  {m:'8月', b:6.62, s:6.89, br:'6.57–6.68', sr:'6.80–7.08（尾部7.10）', d:0.27, be:'拐点③：美国债务上限非常规措施耗尽（“X日”）窗口', se:'全年峰值：债务上限X日、地缘脉冲峰值与AI信用大考叠加；央行稳汇率反向工具出手区（无FOMC）'},
+  {m:'9月', b:6.58, s:6.80, br:'6.54–6.62', sr:'6.74–6.90', d:0.22, be:'9/14–15 FOMC 释放转鸽信号；油价下行（BNEF 供应过剩情景）', se:'脉冲回落：三道闸门守住（未全面制裁），叠加 FOMC 转鸽与油价回落，恐慌溢价消退'},
+  {m:'10月', b:6.55, s:6.71, br:'6.51–6.59', sr:'6.66–6.77', d:0.16, be:'秋季重要会议窗口；10/26–27 FOMC 仅讨论长期框架不投票', se:'稳汇率政策力度最大化，脉冲溢价继续收敛'},
+  {m:'11月', b:6.52, s:6.64, br:'6.48–6.56', sr:'6.59–6.69', d:0.12, be:'拐点④：11/16–17 年内最后一次 FOMC（注：12月无议息会议），观察降息兑现', se:'降息预期兑现带动人民币修复，保留少量防溢成本'},
+  {m:'12月', b:6.49, s:6.58, br:'6.45–6.53', sr:'6.54–6.62', d:0.09, be:'年末出口商季节性结汇；中央经济工作会议；基准年末收盘约 6.48', se:'年末季节性结汇支撑，脉冲型年末收盘约 6.57（若演变为结构型则为 6.65–6.70）'}
+];
+
+function fxChartSvg(spotNow){
+  const W=860, H=250, L=48, R=24, T=20, B=32;
+  const labels=['26/12起点',...FX2027.map(x=>x.m)];
+  const base=[6.7188,...FX2027.map(x=>x.b)];
+  const shock=[6.7188,...FX2027.map(x=>x.s)];
+  const ymin=6.40, ymax=7.00;
+  const X=i=>L + i*(W-L-R)/(labels.length-1);
+  const Y=v=>T + (ymax-v)/(ymax-ymin)*(H-T-B);
+  let g='';
+  [6.45,6.55,6.65,6.75,6.85,6.95].forEach(v=>{
+    g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#1e2a38" stroke-dasharray="3 3"/>`+
+       `<text x="${L-6}" y="${(Y(v)+4).toFixed(1)}" fill="#5d6b7c" font-size="10.5" text-anchor="end" font-family="monospace">${v.toFixed(2)}</text>`;
+  });
+  labels.forEach((lb,i)=>{
+    g+=`<text x="${X(i).toFixed(1)}" y="${H-10}" fill="#8b98a8" font-size="10.5" text-anchor="middle">${lb}</text>`;
+  });
+  if(spotNow && spotNow>=ymin && spotNow<=ymax){
+    g+=`<line x1="${L}" x2="${W-R}" y1="${Y(spotNow).toFixed(1)}" y2="${Y(spotNow).toFixed(1)}" stroke="#16c784" stroke-width="1.2" stroke-dasharray="5 4"/>`+
+       `<text x="${W-R-4}" y="${(Y(spotNow)-5).toFixed(1)}" fill="#16c784" font-size="10.5" text-anchor="end">当前在岸即期 ${spotNow.toFixed(4)}</text>`;
+  }
+  const poly=(arr,col,w)=>`<polyline fill="none" stroke="${col}" stroke-width="${w}" points="${arr.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}"/>`;
+  g+=poly(base,'#3b82f6',2.4)+poly(shock,'#ea3943',2.2);
+  base.forEach((v,i)=>{ g+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3" fill="#3b82f6"/>`; });
+  shock.forEach((v,i)=>{ g+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3" fill="#ea3943"/>`; });
+  // JPM / MUFG quarter anchors
+  [[3,6.60,'JPM Q1 6.60'],[6,6.60,'JPM/MUFG Q2 6.60'],[9,6.55,'Q3 6.55'],[12,6.50,'年末共识 6.45-6.50']].forEach(([ idx, val, tx ])=>{
+    g+=`<rect x="${(X(idx)-3.5).toFixed(1)}" y="${(Y(val)-3.5).toFixed(1)}" width="7" height="7" fill="#f0b90b" transform="rotate(45 ${X(idx).toFixed(1)} ${Y(val).toFixed(1)})"/>`;
+  });
+  g+=`<text x="${X(8).toFixed(1)}" y="${(Y(6.89)-9).toFixed(1)}" fill="#ea3943" font-size="11" font-weight="600" text-anchor="middle">8月脉冲均值 6.89（盘中极值 7.00–7.08）</text>`;
+  g+=`<text x="${X(12).toFixed(1)}" y="${(Y(6.49)+16).toFixed(1)}" fill="#3b82f6" font-size="11" font-weight="600" text-anchor="end">基准年末 6.48</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${g}</svg>`;
+}
+
+function opsFxPane(){
+  const spot=(DATA.console&&DATA.console.cny_spot)||null;
+  const nowM = new Date().getMonth(); // 0..11
+  const curRow = FX2027[nowM] || FX2027[0];
+  const diffBase = spot ? ((spot - curRow.b)*10000).toFixed(0) : null;
+  const rows = FX2027.map(r=>`<tr>
+    <td class="mono"><b>${r.m}</b></td>
+    <td class="mono" style="color:#7dd3fc">${r.b.toFixed(2)}</td>
+    <td class="mono" style="color:#fca5a5"><b>${r.s.toFixed(2)}</b></td>
+    <td class="mono mu">${r.br}</td>
+    <td class="mono">${r.sr}</td>
+    <td class="mono ${r.d>=0.15?'down':r.d>0?'amber':'mu'}">+${r.d.toFixed(2)}（+${Math.round(r.d*10000)}点）</td>
+    <td>${esc(r.be)}</td>
+    <td><span class="shocktag">仅为推算</span>${esc(r.se)}</td>
+  </tr>`).join('');
+  return `<div class="pane" id="pane-OP">
+    <div class="card">
+      <div class="sec-h"><h2>从看盘到下单 · 操盘执行三条铁律</h2><span class="hint">看盘解决“看懂”，以下三条事先写死的规矩解决“下得了手、卖得出去、错得起”</span></div>
+      <div class="grid3">
+        <div class="rbox">
+          <h3><span class="pill p1">铁律 ①</span>仓位切法：可轮转的四分之一法</h3>
+          <p>可投资资金切成 <b>4 份</b>，任何时候留 1 份机动。<b>动一笔，就意味着另一笔要调仓</b>——追红利或黄金的钱从科技退出来，退出的那份次日就变成新子弹；只有找不到承接方向时，那 25% 才真躺在现金里。家庭总财富层面同样再套一层四分之一。</p>
+        </div>
+        <div class="rbox">
+          <h3><span class="pill p2">铁律 ②</span>卖出三节点：卖确定段、留博弈段</h3>
+          <p>不猜最高点，给每笔仓位事先写好三个节点：<b>① 技术压力位</b>（如 Camarilla H3/H4、60/200日线）卖一份；<b>② 情绪过热位</b>（涨停潮/Put-Call 过低/偏离度过大）卖一份；<b>③ 跌破平仓线</b>无条件清掉最后一份。买前先写“这笔总共投多少”，而非“最多亏多少”。</p>
+        </div>
+        <div class="rbox">
+          <h3><span class="pill pm1">铁律 ③</span>认错原则：可以败，不认输</h3>
+          <p>认错是技术活：<b>宁可没有仓位，不输一半；靠仓位熬，不靠时间熬。</b>破位先减到安全仓位，把本金留在牌桌上，等两融去化到位或 200 日线收复再接回。每次下单前按顺序填完：<b>宏观定仓位 → 资金定趋势 → 情绪定方法 → 点位定价格</b>。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="sec-h"><h2>2027 年美元兑人民币（USD/CNH）双轨月度路径 · 基准 × 地缘脉冲推算</h2>
+        <span class="hint">测算起点：2026-12-16 离岸纽约收盘 6.7188 ｜ 数值越低代表人民币越强</span></div>
+      <div class="chainbar" style="margin:0 0 12px">
+        <span><b>实时定位：</b>当前看板在岸即期 <b class="mono up">${spot?spot.toFixed(4):'—'}</b> ｜ 对照 ${curRow.m} 基准月均 <b>${curRow.b.toFixed(2)}</b>（偏差 <span class="mono">${diffBase!==null?(diffBase>0?'+':'')+diffBase+'点':'—'}</span>）、冲击推算月均 <b>${curRow.s.toFixed(2)}</b></span>
+        <span class="mu">蓝线=机构基准路径（年末 6.48） · 红线=地缘脉冲修正推算（年末 6.57） · 黄菱形=JPM/MUFG 季末锚点</span>
+      </div>
+      ${fxChartSvg(spot)}
+      <div class="tbl-scroll" style="margin-top:12px"><table class="ctbl">
+        <colgroup><col style="width:6%"><col style="width:8%"><col style="width:8%"><col style="width:11%"><col style="width:13%"><col style="width:12%"><col style="width:21%"><col style="width:21%"></colgroup>
+        <thead><tr><th>月份</th><th>基准月均</th><th>冲击月均</th><th>基准波动区间</th><th>冲击波动区间（含盘中极值）</th><th>较基准溢价</th><th>拐点与事件（基准）</th><th>冲击事件（单独标注）</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+      <div class="notes" style="margin-top:12px">
+        <div>· <b>全年汇总（均为插值推算，非机构原始预测）</b>：基准均价约 6.64、年末约 6.48（较 6.7188 升值约 3.7%）；脉冲冲击均价约 6.74、8月盘中极值 7.00–7.08（尾部上限 7.10）、年末约 6.57（升值约 2.2%）。</div>
+        <div>· <b>机构预测支撑</b>：路透9家外资行年末中位数 6.45（高盛 6.30、瑞银 6.25、摩根大通 6.50、MUFG 6.50、大摩 6.60、法兴 6.90）；三中一华——中金约 6.40、中信证券 6.4–6.5、中信建投“美元先强后弱，人民币先弱后强”、华泰 6.12。</div>
+        <div>· <b>脉冲型 vs 结构型三大切换信号</b>：① 9月月均能否回到 6.85 以下；② 8月后企业结汇率是否回升；③ 是否出现全面制裁、资本管制或出口订单实质转移（若触发，年末切换至结构型 6.65–6.70）。</div>
+      </div>
+    </div>
+  </div>`;
+}
+
 /* ---------- 组装 ---------- */
+let activeTab = 'CN';
+function switchTab(k){
+  activeTab = k;
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on', x.dataset.k===k));
+  document.querySelectorAll('.pane').forEach(x=>x.classList.toggle('on', x.id==='pane-'+k));
+  const tabsEl=document.getElementById('tabs');
+  if(tabsEl) tabsEl.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
 function renderTabs(){
-  const tabs=[['CN','A股框架'],['HK','港股框架'],['US','美股框架'],['S','数据源 API'],['M','框架说明']];
-  document.getElementById('tabs').innerHTML=tabs.map(([k,n],i)=>`<div class="tab${i===0?' on':''}" data-k="${k}">${n}</div>`).join('');
-  document.getElementById('panes').innerHTML = DATA.markets.map(marketPane).join('') + sourcesPane() + methodology();
+  const tabs=[['CN','A股框架'],['HK','港股框架'],['US','美股框架'],['OP','操盘闭环 · 2027汇率'],['S','数据源 API'],['M','框架说明']];
+  document.getElementById('tabs').innerHTML=tabs.map(([k,n])=>`<div class="tab${k===activeTab?' on':''}" data-k="${k}">${n}</div>`).join('');
+  document.getElementById('panes').innerHTML = DATA.markets.map(marketPane).join('') + opsFxPane() + sourcesPane() + methodology();
   document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+    activeTab = t.dataset.k;
     document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
     document.querySelectorAll('.pane').forEach(x=>x.classList.remove('on'));
     t.classList.add('on'); document.getElementById('pane-'+t.dataset.k).classList.add('on');
   });
-  document.querySelector('.pane').classList.add('on');
+  const curPane = document.getElementById('pane-'+activeTab) || document.querySelector('.pane');
+  if(curPane) curPane.classList.add('on');
 }
 
 function renderFoot(){
@@ -560,16 +726,21 @@ function renderSrcAll(){
 }
 
 function render(){
-  renderMeta(); renderNarrative(); renderSummary(); renderBoard(); renderTabs(); renderSrcAll(); renderFoot();
+  renderMeta(); renderNarrative(); renderSummary(); renderBoard(); renderConsole(); renderTabs(); renderSrcAll(); renderFoot();
 }
 render();
 
-/* 每 5 分钟拉取最新快照（GitHub Actions 更新后自动切换） */
-setInterval(()=>{
-  fetch('data/snapshot.json?t='+Date.now()).then(r=>r.ok?r.json():null).then(j=>{
-    if(j && j.generated_at && j.generated_at!==DATA.generated_at){ location.reload(); }
+/* 页面打开即刻无缓存拉取一次最新快照，之后每 5 分钟轮询热更新（避免浏览器缓存旧 HTML） */
+function syncSnapshot(){
+  fetch('data/snapshot.json?t='+Date.now(), {cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+    if(j && j.generated_at && j.generated_at!==DATA.generated_at){
+      DATA = j;
+      render();
+    }
   }).catch(()=>{});
-}, 300000);
+}
+syncSnapshot();
+setInterval(syncSnapshot, 300000);
 </script>
 </body>
 </html>
