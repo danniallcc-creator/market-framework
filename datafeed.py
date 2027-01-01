@@ -8,11 +8,40 @@ import requests
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(BASE, "cache")
+SEED_FILE = os.path.join(BASE, "data", "aux_seed.json")
 os.makedirs(CACHE, exist_ok=True)
 TTL = int(os.environ.get("CACHE_TTL_HOURS", "4")) * 3600
 
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
 _status = {}
+_dj_memo = None
+
+
+def _read_seed(key):
+    if not os.path.exists(SEED_FILE):
+        return None
+    try:
+        with open(SEED_FILE, "r", encoding="utf-8") as f:
+            return json.load(f).get(key)
+    except Exception:
+        return None
+
+
+def save_seed(keys):
+    """把关键低体量序列写入 data/aux_seed.json，供云端无状态节点异常时兜底（仍标红 stale）。"""
+    os.makedirs(os.path.dirname(SEED_FILE), exist_ok=True)
+    seed = {}
+    if os.path.exists(SEED_FILE):
+        try:
+            seed = json.load(open(SEED_FILE, "r", encoding="utf-8"))
+        except Exception:
+            seed = {}
+    for k in keys:
+        c = _read_cache(k)
+        if c and "data" in c:
+            seed[k] = {"ts": c.get("ts"), "data": c["data"]}
+    with open(SEED_FILE, "w", encoding="utf-8") as f:
+        json.dump(seed, f, ensure_ascii=False)
 
 
 def _cp(key):
@@ -46,6 +75,10 @@ def cached(key, fn, force=False, ttl=TTL):
         if c:
             _status[key] = {"stale": True, "cached": True, "ts": c["ts"], "err": str(e)[:200]}
             return c["data"]
+        sd = _read_seed(key)
+        if sd:
+            _status[key] = {"stale": True, "cached": True, "ts": sd.get("ts"), "err": str(e)[:200]}
+            return sd["data"]
         _status[key] = {"stale": True, "cached": False, "ts": None, "err": str(e)[:200]}
         return None
 
@@ -125,12 +158,19 @@ def fred(series, cosd="2024-01-01"):
 
 def cboe(symbol):
     def fn():
-        r = requests.get(f"https://cdn.cboe.com/api/global/us_indices/daily_prices/{symbol}_History.csv", timeout=40, headers=UA)
-        r.raise_for_status()
-        df = pd.read_csv(io.StringIO(r.text))
-        df.columns = [c.lower() for c in df.columns]
-        df["date"] = pd.to_datetime(df["date"])
-        return _df_to_json(df[["date", "close"]].dropna())
+        last_err = None
+        for _ in range(3):
+            try:
+                r = requests.get(f"https://cdn.cboe.com/api/global/us_indices/daily_prices/{symbol}_History.csv", timeout=40, headers=UA)
+                r.raise_for_status()
+                df = pd.read_csv(io.StringIO(r.text))
+                df.columns = [c.lower() for c in df.columns]
+                df["date"] = pd.to_datetime(df["date"])
+                return _df_to_json(df[["date", "close"]].dropna())
+            except Exception as e:
+                last_err = e
+                time.sleep(1.5)
+        raise last_err
     d = cached("cboe_" + symbol, fn)
     return _json_to_df(d) if d else None
 
@@ -289,3 +329,277 @@ def southbound():
         raise RuntimeError(" | ".join(errs))
     d = cached("hk_south", fn)
     return _json_to_df(d) if d else None
+
+
+# ---------------- 新增免费公开源（补齐原未接入项） ----------------
+def cn_pmi_nbs():
+    """国家统计局官方制造业/非制造业 PMI（东方财富数据中心同步）"""
+    def fn():
+        url = "https://datacenter-web.eastmoney.com/api/data/v1/get"
+        params = {
+            "columns": "REPORT_DATE,TIME,MAKE_INDEX,MAKE_SAME,NMAKE_INDEX,NMAKE_SAME",
+            "pageNumber": "1",
+            "pageSize": "60",
+            "sortColumns": "REPORT_DATE",
+            "sortTypes": "-1",
+            "source": "WEB",
+            "client": "WEB",
+            "reportName": "RPT_ECONOMY_PMI",
+        }
+        r = requests.get(url, params=params, headers=UA, timeout=30)
+        r.raise_for_status()
+        rows = r.json()["result"]["data"]
+        out = []
+        for x in rows:
+            if x.get("MAKE_INDEX") is None:
+                continue
+            dstr = str(x["REPORT_DATE"])[:10]
+            out.append({
+                "date": dstr,
+                "value": float(x["MAKE_INDEX"]),
+                "nmake": float(x["NMAKE_INDEX"]) if x.get("NMAKE_INDEX") is not None else None,
+            })
+        if not out:
+            raise RuntimeError("empty NBS PMI")
+        return sorted(out, key=lambda r: r["date"])
+    d = cached("cn_pmi_nbs", fn)
+    return _json_to_df(d) if d else None
+
+
+def index_valuation(code):
+    """蛋卷基金全球指数估值（code: HKHSI / SP500 等）：PE-TTM、PB、十年分位、股息率与5年PE历史"""
+    global _dj_memo
+    def fn():
+        global _dj_memo
+        if _dj_memo is None:
+            r = requests.get("https://danjuanfunds.com/djapi/index_eva/dj", headers=UA, timeout=25)
+            r.raise_for_status()
+            _dj_memo = {it["index_code"]: it for it in r.json()["data"]["items"]}
+        if code not in _dj_memo:
+            raise RuntimeError(f"index {code} not in danjuan")
+        it = _dj_memo[code]
+        rh = requests.get(f"https://danjuanfunds.com/djapi/index_eva/pe_history/{code}?day=5y", headers=UA, timeout=25)
+        rh.raise_for_status()
+        hist = rh.json().get("data", {}).get("index_eva_pe_growths", [])
+        pe_now = float(it["pe"])
+        pe_chg4w = round(pe_now - float(hist[-5]["pe"]), 2) if len(hist) >= 5 else None
+        dt_str = dt.datetime.fromtimestamp(it["ts"] / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
+        return {
+            "code": code,
+            "name": it.get("name", code),
+            "date": dt_str,
+            "pe": round(pe_now, 2),
+            "ey": round(100.0 / pe_now, 2) if pe_now > 0 else None,
+            "pb": round(float(it.get("pb") or 0), 2),
+            "pe_pct": round(float(it.get("pe_percentile") or 0) * 100, 1),
+            "div_yield": round(float(it.get("yeild") or 0) * 100, 2),
+            "pe_chg4w": pe_chg4w,
+        }
+    return cached("val_" + code, fn)
+
+
+def hkex_short_selling():
+    """香港交易所官方主板每日日报（d{YYMMDD}e.htm 尾部汇总）：卖空成交额与占总成交比例"""
+    import re
+    def fn():
+        out = []
+        today = dt.date.today()
+        for i in range(18):
+            day = today - dt.timedelta(days=i)
+            if day.weekday() >= 5:
+                continue
+            ds = day.strftime("%y%m%d")
+            url = f"https://www.hkex.com.hk/eng/stat/smstat/dayquot/d{ds}e.htm"
+            try:
+                r = requests.get(url, headers={**UA, "Range": "bytes=-550000"}, timeout=20)
+                if r.status_code not in (200, 206) or len(r.text) < 2000:
+                    continue
+                t = r.text
+                ia = t.find("(A) Short Selling of Designated Securities")
+                ic = t.find("(C) Short Selling of all Designated Securities")
+                if ic == -1:
+                    continue
+                sec_a = t[ia:ic] if ia != -1 else ""
+                sec_c = t[ic:ic + 1800]
+                m_ss = re.search(r"Short Selling Turnover Total Value \(\$\)\s*:\s*HKD\s*([\d,]+)", sec_c)
+                m_tot = re.search(r"Total market turnover\s*:\s*HKD\s*([\d,]+)", sec_c)
+                m_ex = re.search(r"Short Selling Turnover Total Value \(\$\)\s*:\s*HKD\s*([\d,]+)", sec_a)
+                if not (m_ss and m_tot):
+                    continue
+                ss_hkd = int(m_ss.group(1).replace(",", ""))
+                tot_hkd = int(m_tot.group(1).replace(",", ""))
+                ex_hkd = int(m_ex.group(1).replace(",", "")) if m_ex else ss_hkd
+                if tot_hkd <= 0:
+                    continue
+                out.append({
+                    "date": day.strftime("%Y-%m-%d"),
+                    "ss_hkd": ss_hkd,
+                    "tot_hkd": tot_hkd,
+                    "ratio": round(ss_hkd / tot_hkd * 100, 2),
+                    "ratio_ex_etp": round(ex_hkd / tot_hkd * 100, 2),
+                })
+                if len(out) >= 6:
+                    break
+            except Exception:
+                continue
+        if not out:
+            raise RuntimeError("no HKEX dayquot short selling parsed")
+        return sorted(out, key=lambda x: x["date"])
+    d = cached("hk_short", fn)
+    return _json_to_df(d) if d else None
+
+
+def cboe_putcall():
+    """CBOE 官方每日市场期权统计 JSON：Total / Equity / Index Put-Call Ratio"""
+    def fn():
+        out = []
+        today = dt.date.today()
+        for i in range(18):
+            day = today - dt.timedelta(days=i)
+            if day.weekday() >= 5:
+                continue
+            ds = day.isoformat()
+            url = f"https://cdn.cboe.com/data/us/options/market_statistics/daily/{ds}_daily_options"
+            try:
+                r = requests.get(url, headers=UA, timeout=15)
+                if r.status_code != 200:
+                    continue
+                rmap = {x["name"]: float(x["value"]) for x in r.json().get("ratios", []) if x.get("value") is not None}
+                if "TOTAL PUT/CALL RATIO" not in rmap:
+                    continue
+                out.append({
+                    "date": ds,
+                    "total": rmap.get("TOTAL PUT/CALL RATIO"),
+                    "equity": rmap.get("EQUITY PUT/CALL RATIO"),
+                    "index": rmap.get("INDEX PUT/CALL RATIO"),
+                    "spx": rmap.get("SPX + SPXW + SPXO PUT/CALL RATIO"),
+                })
+                if len(out) >= 6:
+                    break
+            except Exception:
+                continue
+        if not out:
+            raise RuntimeError("no CBOE daily_options available")
+        return sorted(out, key=lambda x: x["date"])
+    d = cached("cboe_pc", fn)
+    return _json_to_df(d) if d else None
+
+
+def cftc_sp500():
+    """美国 CFTC 官方金融期货 COT 周报：E-mini S&P 500（代码 13874A）资管机构与杠杆基金净仓位"""
+    import zipfile, csv
+    def fn():
+        by_date = {}
+        yr = dt.date.today().year
+        for y in (yr - 1, yr):
+            try:
+                r = requests.get(f"https://www.cftc.gov/files/dea/history/fut_fin_txt_{y}.zip", headers=UA, timeout=35)
+                if r.status_code != 200:
+                    continue
+                zf = zipfile.ZipFile(io.BytesIO(r.content))
+                df = pd.read_csv(zf.open(zf.namelist()[0]), low_memory=False)
+                sp = df[df["CFTC_Contract_Market_Code"].astype(str).str.strip() == "13874A"]
+                for _, row in sp.iterrows():
+                    oi = float(row["Open_Interest_All"])
+                    if oi <= 0:
+                        continue
+                    dstr = str(row["Report_Date_as_YYYY-MM-DD"]).strip()
+                    am_net = (float(row["Asset_Mgr_Positions_Long_All"]) - float(row["Asset_Mgr_Positions_Short_All"])) / oi * 100
+                    lev_net = (float(row["Lev_Money_Positions_Long_All"]) - float(row["Lev_Money_Positions_Short_All"])) / oi * 100
+                    by_date[dstr] = {"date": dstr, "oi": int(oi), "am_net": round(am_net, 2), "lev_net": round(lev_net, 2)}
+            except Exception:
+                continue
+        try:
+            rw = requests.get("https://www.cftc.gov/dea/newcot/FinFutWk.txt", headers=UA, timeout=25)
+            if rw.status_code == 200:
+                for row in csv.reader(io.StringIO(rw.text)):
+                    if len(row) > 16 and row[3].strip() == "13874A":
+                        oi = float(row[7].strip())
+                        if oi > 0:
+                            dstr = row[2].strip()
+                            am_net = (float(row[11].strip()) - float(row[12].strip())) / oi * 100
+                            lev_net = (float(row[14].strip()) - float(row[15].strip())) / oi * 100
+                            by_date[dstr] = {"date": dstr, "oi": int(oi), "am_net": round(am_net, 2), "lev_net": round(lev_net, 2)}
+        except Exception:
+            pass
+        if not by_date:
+            raise RuntimeError("empty CFTC COT 13874A")
+        return [by_date[k] for k in sorted(by_date.keys())[-30:]]
+    d = cached("cftc_sp500", fn)
+    return _json_to_df(d) if d else None
+
+
+def cn_breadth():
+    """A股全市场涨跌家数与涨跌停统计：财联社情绪接口为主，东方财富轻量指数概览+涨停池为备"""
+    def fn():
+        errs = []
+        try:
+            u1 = "https://x-quote.cls.cn/v2/quote/a/stock/emotion?app=CailianpressWeb&os=web&sv=7.7.5"
+            r1 = requests.get(u1, headers=UA, timeout=15).json()
+            d1 = r1.get("data") or {}
+            dis = d1.get("up_down_dis") or {}
+            if dis.get("rise_num") is not None and d1.get("up_ratio_num") is not None:
+                u_dt = "https://x-quote.cls.cn/quote/stock/emotion_options?app=CailianpressWeb&os=web&sv=7.7.5"
+                dt_str = dt.date.today().isoformat()
+                try:
+                    dt_str = requests.get(u_dt, headers=UA, timeout=10).json().get("data", {}).get("date") or dt_str
+                except Exception:
+                    pass
+                return {
+                    "date": dt_str,
+                    "rise": int(dis["rise_num"]),
+                    "fall": int(dis["fall_num"]),
+                    "flat": int(dis.get("flat_num") or 0),
+                    "zt": int(d1["up_ratio_num"]),
+                    "zt_all": int(dis.get("up_num") or d1["up_ratio_num"]),
+                    "dt": int(dis.get("down_num") or 0),
+                    "zb": int(d1.get("up_open_num") or 0),
+                    "degree": int(float(d1.get("market_degree") or 50)),
+                    "src": "财联社行情情绪接口",
+                }
+        except Exception as e:
+            errs.append("cls:" + str(e)[:80])
+        try:
+            u2 = "https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&secids=1.000001,0.399001,0.899050&fields=f12,f14,f104,f105,f106"
+            diff = requests.get(u2, headers=UA, timeout=15).json()["data"]["diff"]
+            rise = sum(int(x.get("f104") or 0) for x in diff)
+            fall = sum(int(x.get("f105") or 0) for x in diff)
+            flat = sum(int(x.get("f106") or 0) for x in diff)
+            import akshare as ak
+            zt_n = dt_n = zb_n = 0
+            day_str = dt.date.today().isoformat()
+            for k in range(10):
+                d_try = (dt.date.today() - dt.timedelta(days=k))
+                if d_try.weekday() >= 5:
+                    continue
+                ds = d_try.strftime("%Y%m%d")
+                try:
+                    zdf = ak.stock_zt_pool_em(date=ds)
+                    if zdf is not None and len(zdf) > 0:
+                        zt_n = int(len(zdf))
+                        day_str = d_try.isoformat()
+                        try:
+                            ddf = ak.stock_zt_pool_dtgc_em(date=ds)
+                            dt_n = int(len(ddf)) if ddf is not None else 0
+                        except Exception:
+                            dt_n = 0
+                        try:
+                            zbdf = ak.stock_zt_pool_zbgc_em(date=ds)
+                            zb_n = int(len(zbdf)) if zbdf is not None else 0
+                        except Exception:
+                            zb_n = 0
+                        break
+                except Exception:
+                    continue
+            if rise + fall > 0:
+                return {
+                    "date": day_str,
+                    "rise": rise, "fall": fall, "flat": flat,
+                    "zt": zt_n, "zt_all": zt_n, "dt": dt_n, "zb": zb_n,
+                    "degree": round(rise / max(1, rise + fall) * 100),
+                    "src": "东方财富轻量概览+涨停池",
+                }
+        except Exception as e:
+            errs.append("em:" + str(e)[:80])
+        raise RuntimeError(" | ".join(errs) or "cn_breadth failed")
+    return cached("cn_breadth", fn)

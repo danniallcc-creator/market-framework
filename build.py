@@ -49,6 +49,7 @@ def build_shared():
     usdhkd_df = DF.usdhkd()
 
     pmi = DF.cn_pmi()
+    pmi_nbs = DF.cn_pmi_nbs()
     money = DF.cn_money()
     fx = DF.usdcny() or {}
 
@@ -66,6 +67,9 @@ def build_shared():
         "dxy": _last(dxy), "dxy_chg": (dxy["value"].iloc[-1] / dxy["value"].iloc[-21] - 1) * 100 if dxy is not None else None,
         "cny": fx.get("mid"), "cny_chg": (cny_hist["value"].iloc[-1] / cny_hist["value"].iloc[-21] - 1) * 100 if cny_hist is not None else None,
         "pmi_now": float(pmi["value"].iloc[-1]), "pmi_prev": float(pmi["value"].iloc[-2]),
+        "pmi_nbs_now": float(pmi_nbs["value"].iloc[-1]) if pmi_nbs is not None and len(pmi_nbs) >= 2 else None,
+        "pmi_nbs_prev": float(pmi_nbs["value"].iloc[-2]) if pmi_nbs is not None and len(pmi_nbs) >= 2 else None,
+        "pmi_nbs_nmake": float(pmi_nbs["nmake"].iloc[-1]) if pmi_nbs is not None and "nmake" in pmi_nbs and pd.notna(pmi_nbs["nmake"].iloc[-1]) else None,
         "m1": float(money["m1"].iloc[-1]), "m1_prev": float(money["m1"].iloc[-2]),
         "icsa4": float(icsa["value"].iloc[-4:].mean()), "icsa4_prev": float(icsa["value"].iloc[-8:-4].mean()),
         "unrate": float(unrate["value"].iloc[-1]), "unrate_prev": float(unrate["value"].iloc[-2]),
@@ -88,9 +92,12 @@ def triggers(m):
             {"type": "减仓", "cond": f'恒指跌破 {pn["l3"]:.0f} 或 USDHKD 上破 7.84', "then": "港元流动性收紧先减仓，等金管局干预后回补"},
             {"type": "止损", "cond": f'跌破 {pn["l4"]:.0f}', "then": "趋势失效，等南向重新净流入再评估"},
         ]
+    ix = next((a for a in m.get("alt", []) if "纳指综合" in a.get("name", "")), None)
+    ix_add = f'、纳指综合站上 {ix["piv_next"]["h3"]:.0f}' if ix else ""
+    ix_cut = f'（或纳指综合跌破 {ix["piv_next"]["l3"]:.0f}）' if ix else ""
     return [
-        {"type": "加仓", "cond": f'标普500收盘站上 {pn["h3"]:.0f} 且 VIX 回落至 20 下方', "then": "先加宽度改善的等权/小盘，再加权重"},
-        {"type": "减仓", "cond": f'标普500跌破 {pn["l3"]:.0f} 或 VIX/VIX3M 上破 1.0', "then": "降仓；实际利率上行时优先减长久期成长"},
+        {"type": "加仓", "cond": f'标普500收盘站上 {pn["h3"]:.0f}{ix_add} 且 VIX 回落至 20 下方', "then": "先加宽度改善的等权/小盘，站稳200日线再加纳指综合"},
+        {"type": "减仓", "cond": f'标普500跌破 {pn["l3"]:.0f}{ix_cut} 或 VIX/VIX3M 上破 1.0', "then": "降仓；实际利率上行时优先减纳指与长久期成长"},
         {"type": "止损", "cond": f'跌破 {pn["l4"]:.0f} 或 HY OAS 20日走阔 >0.3pp', "then": "信用与价格同时转弱，回避至利差回稳"},
     ]
 
@@ -140,6 +147,7 @@ def main():
     out["narrative"] = N.build(out["markets"])
     out["sources"] = S.status(DF._status)
     out["not_connected"] = S.NOT_CONNECTED
+    DF.save_seed(["cn_pmi_nbs", "val_HKHSI", "val_SP500", "hk_short", "cboe_pc", "cftc_sp500", "cn_breadth", "cn_pe", "cn_div", "hk_south", "cn_pmi", "cn_money", "cn_bond", "cn_margin", "cn_turnover", "usdcny", "hkma"])
     with open(os.path.join(BASE, "data", "snapshot.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
 

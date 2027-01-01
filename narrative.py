@@ -42,9 +42,8 @@ def _num(s):
         return None
 
 
-def _nearest(m):
-    """收盘价上方最近的压力与下方最近的支撑（下一交易日 Camarilla）"""
-    b = m["bench"]
+def _nearest_box(b):
+    """给定任意指数快照 b，返回收盘价下方最近支撑与上方最近压力（下一交易日 Camarilla）"""
     p = b["piv_next"]
     lv = {"H4": p["h4"], "H3": p["h3"], "L3": p["l3"], "L4": p["l4"]}
     c = b["close"]
@@ -53,6 +52,11 @@ def _nearest(m):
     res = min(res, key=lambda x: x[1]) if res else None
     sup = max(sup, key=lambda x: x[1]) if sup else None
     return sup, res
+
+
+def _nearest(m):
+    """收盘价上方最近的压力与下方最近的支撑（下一交易日 Camarilla）"""
+    return _nearest_box(m["bench"])
 
 
 def _fmt(x, nd=0):
@@ -153,29 +157,32 @@ def build(markets):
         f'港股 L4 {hl4["score"]}：南向 5日 {V(hk, "南向资金 5日累计")}、20日 {V(hk, "南向资金 20日累计")}，'
         f'恒生消费 {V(hk, "恒生消费 vs 恒指（20日）")}、恒生科技 {V(hk, "恒生科技 vs 恒指（20日）")}，'
         f'恒生高股息 {V(hk, "恒生高股息 vs 恒指（20日）")} 仍是防守占优——南向是三地里最扎实的买盘。'
-        f'美股 L4 {ul4["score"]}：等权/标普 {V(us, "RSP/SPY（20日）")}、小盘/标普 {V(us, "IWM/SPY（20日）")}、半导体/标普 {V(us, "SOXX/SPY（20日）")}，宽度在改善；'
-        f'但公用事业/标普 {V(us, "XLU/SPY（20日）")}、NVDA {V(us, "NVDA vs 200日线")}（200日线 {D2(us, "NVDA vs 200日线")}），资金仍在避险与 AI 去杠杆之间摇摆。'
+        f'美股 L4 {ul4["score"]}：纳指综合/标普 {V(us, "纳指综合 vs 标普500（20日）")}、等权/标普 {V(us, "RSP/SPY（20日）")}、小盘/标普 {V(us, "IWM/SPY（20日）")}、半导体/标普 {V(us, "SOXX/SPY（20日）")}；'
+        f'公用事业/标普 {V(us, "XLU/SPY（20日）")}、NVDA {V(us, "NVDA vs 200日线")}（200日线 {D2(us, "NVDA vs 200日线")}），资金仍在避险与 AI 去杠杆之间摇摆。'
     )
 
     mood = (
         f'A股 L5 {l5["score"]}：上证 {V(cn, "上证 vs 20日线")}，20日线 {D2(cn, "上证 vs 20日线")}、60日线 {D2(cn, "上证 vs 60日线")}，'
-        f'中证1000 20日回撤 {V(cn, "中证1000 20日回撤率")}——不恐慌，但也谈不上强，属于“可以做T、不适合追高”。'
+        f'涨跌家数 {V(cn, "A股涨跌家数")}、涨跌停 {V(cn, "A股涨停 / 跌停家数")}，中证1000 20日回撤 {V(cn, "中证1000 20日回撤率")}——不恐慌，但也谈不上强，属于“可以做T、不适合追高”。'
         f'港股 L5 {hl5["score"]}：恒指 {V(hk, "恒指 vs 20日线")}，20日线 {D2(hk, "恒指 vs 20日线")}、60日线 {D2(hk, "恒指 vs 60日线")}，'
-        f'20日/60日波动率比 {D2(hk, "恒指20日/60日实现波动率")}——三地里最弱的情绪读数，只适合左侧分批，不适合右侧追。'
-        f'美股 L5 {ul5["score"]}：VIX {V(us, "VIX")}（{D(us, "VIX")}）偏高，但 VIX/VIX3M {V(us, "VIX / VIX3M")} 未倒挂；'
-        f'标普 {V(us, "标普500 vs 20日线")}，20日线 {D2(us, "标普500 vs 20日线")}、200日线 {D2(us, "标普500 vs 200日线")}，'
-        f'观察池站上200日线比例仅 {V(us, "观察池站上200日线比例")}——宽度极差，反弹先当反抽处理。'
+        f'VHSI {V(hk, "恒指波幅指数 VHSI")}，主板卖空成交占比 {V(hk, "港股主板卖空成交占比")}——只适合左侧分批，不适合右侧追。'
+        f'美股 L5 {ul5["score"]}：VIX {V(us, "VIX")}（{D(us, "VIX")}），VIX/VIX3M {V(us, "VIX / VIX3M")}，CBOE Put/Call {V(us, "CBOE Put/Call 比")}；'
+        f'标普 {V(us, "标普500 vs 20日线")}（20日线 {D2(us, "标普500 vs 20日线")}、200日线 {D2(us, "标普500 vs 200日线")}），'
+        f'纳指综合 {V(us, "纳指综合指数 vs 20日线")}（20日线 {D2(us, "纳指综合指数 vs 20日线")}、200日线 {D2(us, "纳指综合指数 vs 200日线")}），'
+        f'观察池站上200日线比例仅 {V(us, "观察池站上200日线比例")}——宽度仍弱，反弹先当反抽处理。'
     )
 
-    def lv_txt(m, tag):
-        sup, res = _nearest(m)
-        s = f'{tag} {_fmt(m["bench"]["close"], 2)}：'
+    def lv_box_txt(b, tag):
+        sup, res = _nearest_box(b)
+        s = f'{tag} {_fmt(b["close"], 2)}：'
         s += f'上方最近压力 {res[0]} {_fmt(res[1], 2)}' if res else "上方无枢轴压力"
         s += f'，下方最近支撑 {sup[0]} {_fmt(sup[1], 2)}' if sup else "，下方无枢轴支撑"
-        s += f'；20日线 {_fmt(m["bench"]["ma20"], 2)}、60日线 {_fmt(m["bench"]["ma60"], 2)}。'
+        s += f'；20日线 {_fmt(b["ma20"], 2)}、60日线 {_fmt(b["ma60"], 2)}。'
         return s
 
-    levels = lv_txt(cn, "上证指数") + lv_txt(hk, "恒生指数") + lv_txt(us, "标普500") + \
+    ixic_box = next((a for a in us.get("alt", []) if "纳指综合" in a.get("name", "")), None)
+    levels = lv_box_txt(cn["bench"], "上证指数") + lv_box_txt(hk["bench"], "恒生指数") + lv_box_txt(us["bench"], "标普500") + \
+        (lv_box_txt(ixic_box, "纳指综合指数") if ixic_box else "") + \
         "规则很简单：站上压力位才谈加仓，跌破支撑位先减，点位只负责执行，不负责改变方向。"
 
     layers = [

@@ -91,8 +91,11 @@ def build_cn(shared):
     div = DF.cn_dividend()
     margin = DF.cn_margin()
     turn = DF.cn_turnover()
+    br_cn = DF.cn_breadth()
 
     pmi_now, pmi_prev = float(pmi["value"].iloc[-1]), float(pmi["value"].iloc[-2])
+    pmi_nbs_now, pmi_nbs_prev = shared.get("pmi_nbs_now"), shared.get("pmi_nbs_prev")
+    pmi_nbs_nmake = shared.get("pmi_nbs_nmake")
     m1, m1_prev = float(money["m1"].iloc[-1]), float(money["m1"].iloc[-2])
     m2 = float(money["m2"].iloc[-1])
     cn10 = float(bond["cn10y"].iloc[-1])
@@ -140,10 +143,18 @@ def build_cn(shared):
              "≥0.3pp 陡峭（宽松预期）=+1；0–0.3pp=0；倒挂=-1", "中债估值中心"),
     ])
 
-    L2 = E.layer("L2", "经济周期·政策·外部约束", "定方向", 20, [
+    l2_items = []
+    if pmi_nbs_now is not None and pmi_nbs_prev is not None:
+        nmake_txt = f"；非制造 {pmi_nbs_nmake:.1f}" if pmi_nbs_nmake is not None else ""
+        l2_items.append(E.it(
+            "制造业PMI（国家统计局）", f"{pmi_nbs_now:.1f}", f"前值 {pmi_nbs_prev:.1f}（{pmi_nbs_now - pmi_nbs_prev:+.1f}{nmake_txt}）",
+            (1 if pmi_nbs_now >= 51 else 0 if pmi_nbs_now >= 50 else -1) + (-1 if pmi_nbs_now - pmi_nbs_prev <= -0.3 else 0),
+            "≥51=+1，50–51=0，<50=-1；单月回落≥0.3 再-1（官方大中型与内需样本）", "国家统计局/东财数据中心"
+        ))
+    l2_items += [
         E.it("制造业PMI（标普中国）", f"{pmi_now:.1f}", f"前值 {pmi_prev:.1f}（{pmi_now - pmi_prev:+.1f}）",
              (1 if pmi_now >= 51 else 0 if pmi_now >= 50 else -1) + (-1 if pmi_now - pmi_prev <= -0.3 else 0),
-             "≥51=+1，50–51=0，<50=-1；单月回落≥0.3 再-1", "标普全球/财新 PMI（ccxe）"),
+             "≥51=+1，50–51=0，<50=-1；单月回落≥0.3 再-1（中小与出口样本）", "标普全球/财新 PMI（ccxe）"),
         E.it("中美10Y利差", f"{spread:.2f}pp", f"中 {cn10:.2f}% / 美 {us10:.2f}%", -2 if spread < -2 else 0 if spread < -1 else 1,
              "≥-1pp=+1；-2~-1pp=0；<-2pp=-2（外部约束强）", "中债/FRED"),
         E.it("美元指数（广义）", f"{shared['dxy']:.1f}", f"20日 {dxy_chg:+.2f}%", -1 if dxy_chg > 0.5 else 0 if dxy_chg > -0.5 else 1,
@@ -152,7 +163,8 @@ def build_cn(shared):
              "人民币升值（变化为负）=+1；贬值>0.5%=-1", "CFETS 即期 / FRED 趋势"),
         E.it("美债10Y−2Y", f"{us10_2:.2f}pp", f"10Y {us10:.2f} / 2Y {us2:.2f}", 0 if us10_2 >= 0 else -1,
              "转正=0（正常化）；倒挂=-1（衰退定价）", "FRED T10Y2Y"),
-    ])
+    ]
+    L2 = E.layer("L2", "经济周期·政策·外部约束", "定方向", 20, l2_items)
 
     L3 = E.layer("L3", "估值与预期差", "定性价比", 15, [
         E.it("沪深300股权风险溢价", f"{erp:.2f}pp", f"盈利收益率 {ey:.2f}% − 10Y {cn10:.2f}%", 1 if erp >= 5 else 0 if erp >= 3 else -1,
@@ -180,18 +192,31 @@ def build_cn(shared):
              ">1.05=+1（放量）；0.95–1.05=0；<0.95=-1（缩量）", "上交所/深交所"),
     ])
 
-    L5 = E.layer("L5", "情绪方向·技术（核心②）", "定方法·定买卖点", 20, [
+    l5_cn = [
         E.it("上证 vs 20日线", f"{s_sh['close']:.0f}", f"20日线 {s_sh['ma20']:.0f}", 1 if s_sh["close"] > s_sh["ma20"] else -1,
              "站上20日线=+1（解套线近似）；跌破=-1", "新浪指数"),
         E.it("上证 vs 60日线", f"{s_sh['close']:.0f}", f"60日线 {s_sh['ma60']:.0f}", 1 if s_sh["close"] > s_sh["ma60"] else -1,
              "站上60日线=+1；跌破=-1", "新浪指数"),
+    ]
+    if br_cn:
+        adv_pct = br_cn["rise"] / max(1, br_cn["rise"] + br_cn["fall"]) * 100
+        l5_cn += [
+            E.it("A股涨跌家数", f"{br_cn['rise']} : {br_cn['fall']}", f"上涨占比 {adv_pct:.0f}%（平盘 {br_cn['flat']}）",
+                 1 if adv_pct >= 60 else -1 if adv_pct < 40 else 0,
+                 "上涨占比≥60%=+1（普涨赚钱效应）；40–60%=0；<40%=-1（亏钱效应）", br_cn.get("src", "财联社/东财")),
+            E.it("A股涨停 / 跌停家数", f"{br_cn['zt']} : {br_cn['dt']}", f"炸板 {br_cn['zb']} 家 · 情绪热度 {br_cn['degree']}",
+                 1 if (br_cn["zt"] >= 60 and br_cn["zt"] >= max(1, br_cn["dt"]) * 3) else -1 if (br_cn["dt"] >= 30 or br_cn["zt"] < 30) else 0,
+                 "涨停≥60且涨跌停比≥3=+1（题材活跃）；跌停≥30或涨停<30=-1（情绪冰点/退潮）；其余0", br_cn.get("src", "财联社/东财")),
+        ]
+    l5_cn += [
         E.it("中证1000 20日回撤率", f"{s_zz['dd20']:.1f}%", "距20日高点", 1 if s_zz["dd20"] > -2 else 0 if s_zz["dd20"] > -5 else -1,
              "回撤<2%=+1（抗跌）；2–5%=0；>5%=-1", "新浪指数"),
         E.it("创业板 vs 上证（20日）", f"{rs_cy_sh:+.1f}pp", "风险偏好", sc_rs(rs_cy_sh),
              "成长跑赢=风险偏好回升→+1/+2；反之-1/-2", "新浪指数"),
         E.it("收盘价在枢轴区间的位置", f"{s_sh['close']:.0f}", cam_pos(s_sh)[1], cam_pos(s_sh)[0],
              "收于H3上方=+2；枢轴~H3=+1；枢轴~L3=-1；L3下方=-2（Camarilla）", "Camarilla 枢轴（前一日H/L/C）"),
-    ])
+    ]
+    L5 = E.layer("L5", "情绪方向·技术（核心②）", "定方法·定买卖点", 20, l5_cn)
 
     layers = [L1, L2, L3, L4, L5]
     score = round(sum(l["score"] * l["weight"] for l in layers) / 100, 1)
@@ -218,8 +243,8 @@ def build_cn(shared):
         "layers": layers, "sleeves": rows, "buckets": bk,
         "notes": [
             "国家队持仓：仅有季度/公告口径，未纳入日频打分，作为定性背景（当前为平准基金存量博弈）。",
-            "PMI 用标普中国（原财新）制造业 PMI：官方统计局接口对本机 IP 返回 403，暂未接入；两者样本与发布日不同，读数不可混用。",
-            "涨停家数、涨跌家数：东财接口在本环境被限流，暂用中证1000相对强弱与回撤率替代宽度。",
+            "PMI 同时接入国家统计局官方制造业 PMI（大中型与内需样本）与标普中国制造业 PMI（中小与出口样本），两者样本与发布日不同，并列对照。",
+            "A股涨跌家数与涨跌停家数：采用财联社情绪接口为主、东财轻量指数概览+涨停池为备的双源互备方案。",
         ],
     }
 
@@ -232,6 +257,9 @@ HK_IDX = {"恒生指数": "HSI", "恒生科技": "HSTECH", "国企指数": "HSCE
 def build_hk(shared):
     idx = {k: DF.sina_index_hk(v) for k, v in HK_IDX.items()}
     ah = DF.sina_index_hk("HSAHP")
+    vhsi_df = DF.sina_index_hk("VHSI")
+    val_hsi = DF.index_valuation("HKHSI")
+    hk_ss = DF.hkex_short_selling()
     s_hsi = E.snap(idx["恒生指数"], "恒生指数")
     s_tech = E.snap(idx["恒生科技"], "恒生科技")
     s_cons = E.snap(idx["恒生消费"], "恒生消费")
@@ -248,6 +276,7 @@ def build_hk(shared):
     nfci = shared["nfci"]
     hy = shared["hy"]; hy_chg = shared["hy_chg"]
     pmi_now = shared["pmi_now"]; pmi_prev = shared["pmi_prev"]
+    pmi_nbs_now = shared.get("pmi_nbs_now"); pmi_nbs_prev = shared.get("pmi_nbs_prev")
     m1 = shared["m1"]; m1_prev = shared["m1_prev"]
     cny_chg = shared["cny_chg"]
 
@@ -280,9 +309,16 @@ def build_hk(shared):
              "贴近7.85（<0.05）=-2：金管局收紧港元流动性；<0.15=-1；其余=+1", "FRED DEXHKUS/金管局"),
     ])
 
-    L2 = E.layer("L2", "中国基本面·港元利率", "定方向", 25, [
+    l2_hk = []
+    if pmi_nbs_now is not None and pmi_nbs_prev is not None:
+        l2_hk.append(E.it(
+            "中国制造业PMI（国家统计局）", f"{pmi_nbs_now:.1f}", f"前值 {pmi_nbs_prev:.1f}（{pmi_nbs_now - pmi_nbs_prev:+.1f}）",
+            (1 if pmi_nbs_now >= 51 else 0 if pmi_nbs_now >= 50 else -1) + (-1 if pmi_nbs_now - pmi_nbs_prev <= -0.3 else 0),
+            "≥51=+1，50–51=0，<50=-1；回落≥0.3 再-1（中资股内需盈利锚）", "国家统计局/东财数据中心"
+        ))
+    l2_hk += [
         E.it("中国制造业PMI（标普）", f"{pmi_now:.1f}", f"前值 {pmi_prev:.1f}", (1 if pmi_now >= 51 else 0 if pmi_now >= 50 else -1) + (-1 if pmi_now - pmi_prev <= -0.3 else 0),
-             "≥51=+1，50–51=0，<50=-1；回落≥0.3 再-1（港股盈利锚）", "标普全球/财新 PMI"),
+             "≥51=+1，50–51=0，<50=-1；回落≥0.3 再-1（出口与民企锚）", "标普全球/财新 PMI"),
         E.it("中国M1同比", f"{m1:.1f}%", f"前值 {m1_prev:.1f}%", (1 if m1 >= 6 else 0 if m1 >= 4 else -1) + (-1 if m1 < m1_prev else 0),
              "≥6%=+1，4–6%=0，<4%=-1；回落再-1", "央行/新浪财经"),
         E.it("美债10Y", f"{us10:.2f}%", "港元资产折现率之锚", -1 if us10 > 4.5 else 1 if us10 < 3.5 else 0,
@@ -291,16 +327,31 @@ def build_hk(shared):
              "港元融资成本低于美元=+1（利好本地估值）；高于美元=-1", "金管局/FRED"),
         E.it("人民币（USDCNY）", f"{shared['cny']:.4f}", f"20日 {cny_chg:+.2f}%（正=贬值）", -1 if cny_chg > 0.5 else 1 if cny_chg < -0.5 else 0,
              "人民币升值=+1（中资股盈利）；贬值>0.5%=-1", "外汇交易中心/FRED"),
-    ])
+    ]
+    L2 = E.layer("L2", "中国基本面·港元利率", "定方向", 25, l2_hk)
 
-    L3 = E.layer("L3", "估值与相对定价", "定性价比", 15, [
+    l3_hk = []
+    if val_hsi and val_hsi.get("pe") and val_hsi.get("ey"):
+        hk_erp = val_hsi["ey"] - us10
+        l3_hk += [
+            E.it("恒指 PE-TTM / 盈利收益率", f"{val_hsi['pe']:.2f} / {val_hsi['ey']:.2f}%",
+                 f"十年分位 {val_hsi['pe_pct']:.1f}% · 股息率 {val_hsi['div_yield']:.2f}%",
+                 1 if val_hsi["pe_pct"] < 30 else -1 if val_hsi["pe_pct"] > 70 else 0,
+                 "十年PE分位<30%=+1（低估）；30–70%=0；>70%=-1（偏贵）", "蛋卷指数估值"),
+            E.it("恒指风险溢价（EY−美债10Y）", f"{hk_erp:+.2f}pp",
+                 f"盈利收益率 {val_hsi['ey']:.2f}% − 美债10Y {us10:.2f}%",
+                 1 if hk_erp >= 5 else 0 if hk_erp >= 3 else -1,
+                 "≥5pp=+1（高风险补偿）；3–5pp=0；<3pp=-1", "蛋卷估值/FRED"),
+        ]
+    l3_hk += [
         E.it("AH溢价指数", f"{ah_now:.1f}", f"20日 {ah_chg:+.1f}" if ah_chg is not None else "—", -1 if ah_chg is not None and ah_chg < -1 else 1 if ah_chg is not None and ah_chg > 1 else 0,
              "溢价收窄（A股相对H股变贵）=港股已完成修复→-1；扩大=+1（港股相对便宜）", "新浪 HSAHP"),
         E.it("恒指相对200日线偏离", f"{off200:+.1f}%", "定价充分度代理", -1 if off200 > 10 else 1 if off200 < -10 else 0,
              "偏离>+10%=-1（拥挤）；-10%~+10%=0；<-10%=+1（超跌）", "新浪指数"),
         E.it("恒指距52周高点", f"{s_hsi['off52']:.1f}%", f"52周高点 {s_hsi['hi52']:.0f}", -1 if s_hsi["off52"] > -5 else 1 if s_hsi["off52"] < -20 else 0,
              "距高点<5%=-1（定价充分）；<-20%=+1（深度回撤）", "新浪指数"),
-    ])
+    ]
+    L3 = E.layer("L3", "估值与相对定价", "定性价比", 15, l3_hk)
 
     L4 = E.layer("L4", "资金方向（核心①）", "定趋势·定仓位", 20, [
         E.it("南向资金 5日累计", f"{s5:+.1f}亿" if s5 is not None else "—", f"当日 {s1:+.1f}亿" if s1 is not None else "—", 1 if s5 and s5 > 0 else -1 if s5 is not None else 0,
@@ -315,11 +366,31 @@ def build_hk(shared):
              "超额>+3pp=+2；0~3=+1；-3~0=-1；<-3=-2", "新浪指数"),
     ])
 
-    L5 = E.layer("L5", "情绪方向·技术（核心②）", "定方法·定买卖点", 15, [
+    l5_hk = [
         E.it("恒指 vs 20日线", f"{s_hsi['close']:.0f}", f"20日线 {s_hsi['ma20']:.0f}", 1 if s_hsi["close"] > s_hsi["ma20"] else -1,
              "站上20日线=+1；跌破=-1", "新浪指数"),
         E.it("恒指 vs 60日线", f"{s_hsi['close']:.0f}", f"60日线 {s_hsi['ma60']:.0f}", 1 if s_hsi["close"] > s_hsi["ma60"] else -1,
              "站上60日线=+1；跌破=-1", "新浪指数"),
+    ]
+    if vhsi_df is not None and len(vhsi_df) >= 2:
+        vhsi_now = float(vhsi_df["close"].iloc[-1])
+        vhsi_chg5 = float(vhsi_df["close"].iloc[-1] - vhsi_df["close"].iloc[-6]) if len(vhsi_df) >= 6 else 0.0
+        l5_hk.append(E.it(
+            "恒指波幅指数 VHSI", f"{vhsi_now:.2f}", f"5日 {vhsi_chg5:+.2f}",
+            1 if vhsi_now < 18 else -1 if vhsi_now > 26 else 0,
+            "<18=+1（隐含波动平静）；18–26=0；>26=-1（恐慌高波，只做左侧分批）", "新浪港股 VHSI"
+        ))
+    if hk_ss is not None and len(hk_ss) >= 1:
+        ss_now = float(hk_ss["ratio"].iloc[-1])
+        ss_ex = float(hk_ss["ratio_ex_etp"].iloc[-1])
+        ss_ma5 = float(hk_ss["ratio"].iloc[-5:].mean())
+        ss_date = str(hk_ss["date"].iloc[-1])[:10]
+        l5_hk.append(E.it(
+            "港股主板卖空成交占比", f"{ss_now:.1f}%", f"不含ETP {ss_ex:.1f}% · 近{min(5, len(hk_ss))}日均 {ss_ma5:.1f}%（{ss_date}）",
+            1 if ss_now < 15 else -1 if ss_now > 20 else 0,
+            "<15%=+1（空头压力轻）；15–20%=0；>20%=-1（卖空拥挤，短线压制但蕴含空头回补弹性）", "港交所每日证券行情日报"
+        ))
+    l5_hk += [
         E.it("恒指20日/60日实现波动率", f"{s_hsi['vol20']:.1f}% / {s_hsi['vol60']:.1f}%", f"比值 {s_hsi['vol20'] / s_hsi['vol60']:.2f}",
              -1 if s_hsi["vol20"] / s_hsi["vol60"] > 1.2 else 0,
              "短期波动/中期波动>1.2=-1（波动放大，只做T不持有）；否则0", "新浪指数（年化）"),
@@ -327,7 +398,8 @@ def build_hk(shared):
              "回撤<2%=+1；2–5%=0；>5%=-1", "新浪指数"),
         E.it("收盘价在枢轴区间的位置", f"{s_hsi['close']:.0f}", cam_pos(s_hsi)[1], cam_pos(s_hsi)[0],
              "收于H3上方=+2；枢轴~H3=+1；枢轴~L3=-1；L3下方=-2（Camarilla）", "Camarilla 枢轴"),
-    ])
+    ]
+    L5 = E.layer("L5", "情绪方向·技术（核心②）", "定方法·定买卖点", 15, l5_hk)
 
     layers = [L1, L2, L3, L4, L5]
     score = round(sum(l["score"] * l["weight"] for l in layers) / 100, 1)
@@ -350,9 +422,9 @@ def build_hk(shared):
         "score": score, "verdict": v, "summary": E.summary_text(layers, score),
         "layers": layers, "sleeves": rows, "buckets": bk,
         "notes": [
-            "恒生指数 PE/股息率：免费数据源不可得，估值层改用 AH溢价、200日线偏离与距52周高点作代理，口径已在指标中标注。",
-            "PMI 用标普中国（原财新）制造业 PMI，官方统计局接口 403 未接入。",
-            "卖空成交占比、VHSI：未接入，情绪层用实现波动率与回撤率替代。",
+            "恒生指数 PE/股息率/盈利收益率：已接入蛋卷全球指数估值接口，并以美债10Y为无风险锚计算恒指风险溢价（EY−美债10Y）。",
+            "PMI 同时展示国家统计局官方制造业 PMI 与标普中国制造业 PMI。",
+            "港股卖空成交占比直接解析香港交易所每日证券行情日报（d{YYMMDD}e.htm）官方汇总（区分含/不含 ETP）；VHSI 恒指波幅指数接入新浪港股日线。",
         ],
     }
 
@@ -365,8 +437,11 @@ US_ETF = {"SPY": "SPY", "RSP": "RSP", "IWM": "IWM", "SOXX": "SOXX", "XLU": "XLU"
 def build_us(shared):
     idx = {"标普500": DF.sina_index_us(".INX"), "纳斯达克": DF.sina_index_us(".IXIC"), "纳指100": DF.sina_index_us(".NDX")}
     etf = {k: DF.sina_us_etf(v) for k, v in US_ETF.items()}
+    val_spx = DF.index_valuation("SP500")
+    pc_df = DF.cboe_putcall()
+    cot_df = DF.cftc_sp500()
     s_spx = E.snap(idx["标普500"], "标普500")
-    s_ixic = E.snap(idx["纳斯达克"], "纳斯达克")
+    s_ixic = E.snap(idx["纳斯达克"], "纳指综合指数")
     s_ndx = E.snap(idx["纳指100"], "纳指100")
 
     us10 = shared["us10"]; us2 = shared["us2"]; us10_2 = shared["us10_2"]; us10_3m = shared["us10_3m"]
@@ -383,9 +458,12 @@ def build_us(shared):
     def etf_rs(a, b, n=20):
         return E.rs(etf[a], etf[b], n)
 
-    br, n200 = breadth200([etf[k] for k in ["SPY", "RSP", "IWM", "SOXX", "XLU", "XLP", "XLY", "NVDA", "GLD", "TLT", "HYG", "IEF"]])
+    br, n200 = breadth200([idx["纳斯达克"]] + [etf[k] for k in ["SPY", "RSP", "IWM", "SOXX", "XLU", "XLP", "XLY", "NVDA", "GLD", "TLT", "HYG", "IEF"]])
 
     off200 = (s_spx["close"] / float(idx["标普500"]["close"].iloc[-200:].mean()) - 1) * 100
+    ixic_ma200 = float(idx["纳斯达克"]["close"].iloc[-200:].mean())
+    ixic_off200 = (s_ixic["close"] / ixic_ma200 - 1) * 100
+    rs_ixic_spx = E.rs(idx["纳斯达克"], idx["标普500"], 20)
     vix_ratio = vix / vix3m if vix3m else None
 
     L1 = E.layer("L1", "流动性·信用条件", "定大环境", 20, [
@@ -417,18 +495,38 @@ def build_us(shared):
              "走强>0.5%=-1（压 multinational 盈利与风险资产）；走弱=+1", "FRED DTWEXBGS"),
     ])
 
-    L3 = E.layer("L3", "估值与拥挤度", "定性价比", 20, [
+    l3_us = []
+    if val_spx and val_spx.get("pe") and val_spx.get("ey"):
+        us_erp = val_spx["ey"] - us10
+        l3_us += [
+            E.it("标普500 PE-TTM / 盈利收益率", f"{val_spx['pe']:.2f} / {val_spx['ey']:.2f}%",
+                 f"十年分位 {val_spx['pe_pct']:.1f}% · 股息率 {val_spx['div_yield']:.2f}%",
+                 1 if val_spx["pe"] < 18 else -1 if val_spx["pe"] > 24 else 0,
+                 "PE<18=+1（便宜）；18–24=0；>24=-1（估值偏贵）", "蛋卷指数估值"),
+            E.it("标普500 股权风险溢价 ERP", f"{us_erp:+.2f}pp",
+                 f"盈利收益率 {val_spx['ey']:.2f}% − 美债10Y {us10:.2f}%",
+                 1 if us_erp >= 1.5 else 0 if us_erp >= 0 else -1,
+                 "≥1.5pp=+1；0–1.5pp=0；<0pp=-1（ERP倒挂，无风险利率高于盈利收益率）", "蛋卷估值/FRED"),
+        ]
+    l3_us += [
         E.it("标普500距52周高点", f"{s_spx['off52']:.1f}%", f"52周高点 {s_spx['hi52']:.0f}", -1 if s_spx["off52"] > -3 else 1 if s_spx["off52"] < -15 else 0,
              "距高点<3%=-1（定价充分）；<-15%=+1（深度回撤）", "新浪指数"),
+        E.it("纳指综合指数距52周高点", f"{s_ixic['off52']:.1f}%", f"52周高 {s_ixic['hi52']:.0f} · 200日偏离 {ixic_off200:+.1f}%",
+             -1 if s_ixic["off52"] > -3 else 1 if s_ixic["off52"] < -15 else 0,
+             "距高点<3%=-1（成长定价充分）；<-15%=+1（成长深度回撤）", "新浪指数 .IXIC"),
         E.it("标普500相对200日线偏离", f"{off200:+.1f}%", "定价充分度代理", -1 if off200 > 10 else 1 if off200 < -10 else 0,
              "偏离>+10%=-1（拥挤）；-10%~+10%=0；<-10%=+1", "新浪指数"),
         E.it("实际利率 vs 60日均", f"{real10:.2f}%", f"60日均 {shared['real10_ma60']:.2f}%", -1 if real10 > shared["real10_ma60"] + 0.15 else 1 if real10 < shared["real10_ma60"] - 0.15 else 0,
              "高于60日均0.15pp以上=-1（分母端压制）；反之+1", "FRED DFII10"),
         E.it("高收益债利差 vs 60日均", f"{hy:.2f}%", f"60日均 {shared['hy_ma60']:.2f}%", -1 if hy > shared["hy_ma60"] + 0.3 else 1 if hy < shared["hy_ma60"] - 0.3 else 0,
              "高于60日均0.3pp=-1（信用风险补偿走阔）；反之+1", "FRED"),
-    ])
+    ]
+    L3 = E.layer("L3", "估值与拥挤度", "定性价比", 20, l3_us)
 
-    L4 = E.layer("L4", "资金方向·市场宽度（核心①）", "定趋势·定仓位", 15, [
+    l4_us = [
+        E.it("纳指综合 vs 标普500（20日）", f"{rs_ixic_spx:+.1f}pp", "科技成长主线 vs 大盘",
+             2 if rs_ixic_spx > 3 else 1 if rs_ixic_spx > 0 else -1 if rs_ixic_spx > -3 else -2,
+             "纳指综合跑赢>3pp=+2（成长进攻占优）；0~3=+1；-3~0=-1；<-3=-2", "新浪指数 .IXIC/.INX"),
         E.it("RSP/SPY（20日）", f"{etf_rs('RSP', 'SPY'):+.1f}pp", "等权 vs 市值加权", 2 if etf_rs("RSP", "SPY") > 2 else 1 if etf_rs("RSP", "SPY") > 0 else -1 if etf_rs("RSP", "SPY") > -2 else -2,
              "等权跑赢>2pp=+2（宽度改善）；跑输>2pp=-2（指数靠权重）", "新浪ETF"),
         E.it("IWM/SPY（20日）", f"{etf_rs('IWM', 'SPY'):+.1f}pp", "小盘 vs 大盘", 2 if etf_rs("IWM", "SPY") > 3 else 1 if etf_rs("IWM", "SPY") > 0 else -1 if etf_rs("IWM", "SPY") > -3 else -2,
@@ -441,28 +539,60 @@ def build_us(shared):
              "可选跑赢>1pp=+1（经济热度）；跑输=-1", "新浪ETF"),
         E.it("NVDA vs 200日线", f"{etf['NVDA']['close'].iloc[-1]:.0f}", f"200日线 {etf['NVDA']['close'].iloc[-200:].mean():.0f}", 1 if etf["NVDA"]["close"].iloc[-1] > etf["NVDA"]["close"].iloc[-200:].mean() else -1,
              "风向标个股站上200日线=+1；跌破=-1", "新浪ETF"),
-    ])
+    ]
+    if cot_df is not None and len(cot_df) >= 1:
+        am_now = float(cot_df["am_net"].iloc[-1])
+        lev_now = float(cot_df["lev_net"].iloc[-1])
+        am_chg4w = float(cot_df["am_net"].iloc[-1] - cot_df["am_net"].iloc[-5]) if len(cot_df) >= 5 else 0.0
+        cot_date = str(cot_df["date"].iloc[-1])[:10]
+        l4_us.append(E.it(
+            "CFTC 标普500期货仓位", f"资管 {am_now:+.1f}%", f"4周 {am_chg4w:+.1f}pp · 杠杆基金 {lev_now:+.1f}%（{cot_date}）",
+            1 if am_chg4w > 1.0 else -1 if am_chg4w < -2.0 else 0,
+            "资管机构净多占总持仓4周上升>1pp=+1（机构加仓）；下降>2pp=-1；否则0", "CFTC COT 周报"
+        ))
+    L4 = E.layer("L4", "资金方向·市场宽度（核心①）", "定趋势·定仓位", 15, l4_us)
 
-    L5 = E.layer("L5", "情绪方向·技术（核心②）", "定方法·定买卖点", 15, [
+    l5_us = [
         E.it("VIX", f"{vix:.2f}", f"5日 {vix_chg:+.2f}", -1 if vix > 22 else 1 if vix < 16 else 0,
              "<16=+1（低波动）；16–22=0；>22=-1（高波动，方向性赔率一般）", "CBOE"),
         E.it("VIX / VIX3M", f"{vix_ratio:.2f}", "期限结构", -1 if vix_ratio > 1 else 1,
              "<1（正向结构/平静）=+1；>1（倒挂/恐慌）= -1 且属于逆向观察位", "CBOE"),
+    ]
+    if pc_df is not None and len(pc_df) >= 1:
+        pc_tot = float(pc_df["total"].iloc[-1])
+        pc_eq = float(pc_df["equity"].iloc[-1]) if pd.notna(pc_df["equity"].iloc[-1]) else 0.0
+        pc_ma5 = float(pc_df["total"].iloc[-5:].mean())
+        pc_date = str(pc_df["date"].iloc[-1])[:10]
+        l5_us.append(E.it(
+            "CBOE Put/Call 比", f"{pc_tot:.2f}", f"个股P/C {pc_eq:.2f} · 近{min(5, len(pc_df))}日均 {pc_ma5:.2f}（{pc_date}）",
+            -1 if pc_tot > 1.05 else 0 if pc_tot < 0.70 else 1,
+            "Total P/C 0.70–1.05=+1（情绪均衡）；>1.05=-1（买Put避险升温，兼作逆向低吸参考）；<0.70=0（看涨期权偏拥挤）", "CBOE 官方每日统计"
+        ))
+    l5_us += [
         E.it("标普500 vs 20日线", f"{s_spx['close']:.0f}", f"20日线 {s_spx['ma20']:.0f}", 1 if s_spx["close"] > s_spx["ma20"] else -1,
              "站上20日线=+1；跌破=-1", "新浪指数"),
         E.it("标普500 vs 200日线", f"{s_spx['close']:.0f}", f"200日线 {float(idx['标普500']['close'].iloc[-200:].mean()):.0f}", 1 if s_spx["close"] > float(idx["标普500"]["close"].iloc[-200:].mean()) else -1,
              "站上200日线=+1；跌破=-1", "新浪指数"),
-        E.it("观察池站上200日线比例", f"{br:.0f}%", f"{n200} 只ETF/个股", 1 if br > 70 else -1 if br < 30 else 0,
-             ">70%=+1（宽度健康）；30–70%=0；<30%=-1", "自算（12只）"),
+        E.it("纳指综合指数 vs 20日线", f"{s_ixic['close']:.0f}", f"20日线 {s_ixic['ma20']:.0f}", 1 if s_ixic["close"] > s_ixic["ma20"] else -1,
+             "站上20日线=+1（科技短期情绪企稳）；跌破=-1", "新浪指数 .IXIC"),
+        E.it("纳指综合指数 vs 200日线", f"{s_ixic['close']:.0f}", f"200日线 {ixic_ma200:.0f}", 1 if s_ixic["close"] > ixic_ma200 else -1,
+             "站上200日线=+1（中期趋势完好）；跌破=-1", "新浪指数 .IXIC"),
+        E.it("纳指综合指数 20日回撤率", f"{s_ixic['dd20']:.1f}%", "距20日高点", 1 if s_ixic["dd20"] > -2 else 0 if s_ixic["dd20"] > -5 else -1,
+             "回撤<2%=+1（抗跌）；2–5%=0；>5%=-1", "新浪指数 .IXIC"),
+        E.it("观察池站上200日线比例", f"{br:.0f}%", f"{n200} 只指数/ETF/个股", 1 if br > 70 else -1 if br < 30 else 0,
+             ">70%=+1（宽度健康）；30–70%=0；<30%=-1", "自算（13只）"),
         E.it("收盘价在枢轴区间的位置", f"{s_spx['close']:.0f}", cam_pos(s_spx)[1], cam_pos(s_spx)[0],
              "收于H3上方=+2；枢轴~H3=+1；枢轴~L3=-1；L3下方=-2（Camarilla）", "Camarilla 枢轴"),
-    ])
+    ]
+    L5 = E.layer("L5", "情绪方向·技术（核心②）", "定方法·定买卖点", 15, l5_us)
 
     layers = [L1, L2, L3, L4, L5]
     score = round(sum(l["score"] * l["weight"] for l in layers) / 100, 1)
     v = E.verdict(score)
 
     sleeves = [
+        {"df": idx["纳斯达克"], "meta": {"name": "纳指综合指数 IXIC", "code": "IXIC", "style": "成长核心"}},
+        {"df": idx["纳指100"], "meta": {"name": "纳指100 NDX", "code": "NDX", "style": "大盘科技"}},
         {"df": etf["SOXX"], "meta": {"name": "半导体 SOXX", "code": "SOXX", "style": "进攻"}},
         {"df": etf["NVDA"], "meta": {"name": "英伟达 NVDA", "code": "NVDA", "style": "进攻"}},
         {"df": etf["IWM"], "meta": {"name": "小盘 IWM", "code": "IWM", "style": "进攻"}},
@@ -479,13 +609,13 @@ def build_us(shared):
     return {
         "code": "US", "name": "美股", "flag": "US",
         "bench": {"name": "标普500", "code": "SPX", **s_spx},
-        "alt": [{"name": "纳斯达克", **s_ixic}, {"name": "纳指100", **s_ndx},
-                {"name": "罗素2000(IWM)", **E.snap(etf["IWM"], "IWM")}, {"name": "半导体(SOXX)", **E.snap(etf["SOXX"], "SOXX")}],
+        "alt": [{"name": "纳指综合指数", "code": "IXIC", **s_ixic}, {"name": "纳指100", "code": "NDX", **s_ndx},
+                {"name": "罗素2000(IWM)", "code": "IWM", **E.snap(etf["IWM"], "IWM")}, {"name": "半导体(SOXX)", "code": "SOXX", **E.snap(etf["SOXX"], "SOXX")}],
         "score": score, "verdict": v, "summary": E.summary_text(layers, score),
         "layers": layers, "sleeves": rows, "buckets": bk,
         "notes": [
-            "标普500 PE/盈利收益率：免费源不可得，估值层用实际利率、利差与偏离度代理；接入 FactSet/Bloomberg 后可替换为 ERP。",
-            "PMI 类指标使用标普中国（原财新）口径，官方统计局接口未接入。",
-            "Put/Call 比、NAAIM 仓位、CTA 仓位：未接入，情绪层用 VIX 期限结构、200日线宽度替代。",
+            "标普500 PE-TTM / 盈利收益率 / ERP：已接入蛋卷全球指数估值接口，与美债10Y计算股权风险溢价（EY−美债10Y）。",
+            "期权与衍生品真实仓位：CBOE 每日 Put/Call 比接入 CBOE 官方统计 JSON；机构期货头寸接入美国 CFTC 官方 COT 周报（E-mini S&P 500 资管机构与杠杆基金净仓位）。",
+            "未接入说明：NAAIM 仓位指数自 2026-08-01 起转为付费订阅（公开端滞后3个月），AAII 官网反爬（403），高盛/野村等 CTA 仓位属卖方私有模型，均未用其他指标冒充。",
         ],
     }

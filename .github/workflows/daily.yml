@@ -38,6 +38,6 @@ jobs:
         run: |
           git config user.name "market-bot"
           git config user.email "market-bot@users.noreply.github.com"
-          git add index.html data/snapshot.json data/history.json
+          git add index.html data/snapshot.json data/history.json data/aux_seed.json
           git diff --cached --quiet || git commit -m "chore: daily snapshot $(date -u +'%Y-%m-%d %H:%M UTC')"
           git push

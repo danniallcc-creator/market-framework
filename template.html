@@ -267,9 +267,11 @@ function layerBars(m){
 function renderSummary(){
   document.getElementById('summaryCards').innerHTML = DATA.markets.map(m=>{
     const v=m.verdict;
+    const alts=(m.alt||[]).slice(0,2).map(a=>`${a.name} <b class="mono">${fmt(a.close,a.close>1000?0:2)}</b> <span class="mono ${cls(a.chg1)}">${sgn(a.chg1)}%</span>`).join(' · ');
     return `<div class="card mc">
       <div class="flag">${m.bench.code}</div>
       <div class="mname">${m.name} · ${m.bench.name}${m.partial?'<span class="databadge">含缓存回退</span>':''}</div>
+      ${alts?`<div class="mu" style="font-size:11.5px;margin:2px 0 4px">${alts}</div>`:''}
       <div class="verdict"><span class="lab" style="color:${VCOLOR[v.code]}">${v.label}</span>
         <span class="sc">总分 ${m.score}</span></div>
       <div class="pos">建议仓位上限 <b>${v.pos}%</b> ｜ ${v.desc}</div>
@@ -327,10 +329,10 @@ function bucketBlock(m){
   }).join('')+`</div>`;
 }
 
-function levelsBlock(m){
-  const b=m.bench, p=b.piv_next, pv=b.piv;
+function singleLevelsCard(b, titlePrefix){
+  const p=b.piv_next, pv=b.piv;
   const lv=(k,v,cl,lab)=>`<div class="lv ${cl}"><div class="k"><span>${k}</span><span>${lab||''}</span></div><div class="v">${fmt(v, v>1000?0:2)}</div></div>`;
-  return `<div class="layer"><div class="lh"><div class="t"><span class="nm">技术点位 · 下一交易日枢轴（Camarilla）</span>
+  return `<div class="layer"><div class="lh"><div class="t"><span class="nm">${titlePrefix||b.name} · 技术点位 · 下一交易日枢轴（Camarilla）</span>
     <span class="role">由 ${b.date} 的 H/L/C 计算；H3/H4 为压力，L3/L4 为支撑</span></div>
     <div class="rt"><span class="w">收盘 ${fmt(b.close,b.close>1000?0:2)}</span></div></div>
     <div class="levels">
@@ -342,15 +344,26 @@ function levelsBlock(m){
     </div></div>`;
 }
 
+function levelsBlock(m){
+  let out = singleLevelsCard(m.bench, m.bench.name);
+  if(m.code==='US'){
+    const ix=(m.alt||[]).find(a=>a.code==='IXIC' || (a.name||'').includes('纳指综合'));
+    if(ix && ix.piv_next) out += singleLevelsCard(ix, `${ix.name}（IXIC）`);
+  }
+  return out;
+}
+
 function marketPane(m){
   const v=m.verdict;
+  const altBar=(m.alt||[]).map(a=>`<span class="chip" style="margin:6px 6px 0 0">${a.name}${a.code?` <span class="mu mono">${a.code}</span>`:''} <b class="mono">${fmt(a.close,a.close>1000?0:2)}</b> <span class="mono ${cls(a.chg1)}">${sgn(a.chg1)}%</span> <span class="mu mono">20日 ${sgn(a.chg20)}%</span></span>`).join('');
   return `<div class="pane" id="pane-${m.code}">
     ${m.partial?`<div class="warnbar">数据回退：${(m.stale_keys||[]).join('、')} 本次抓取失败或超时，相关指标沿用上一版缓存，读数可能滞后；本市场结论请按“需复核”处理，不要直接执行。</div>`:''}
     <div class="dhead">
       <div class="l"><div class="nm">${m.name} · ${m.bench.name} <span class="tag">${m.bench.code}</span></div>
         <div><span class="px">${fmt(m.bench.close, m.bench.close>1000?0:2)}</span>
         <span class="ch ${cls(m.bench.chg1)}">${sgn(m.bench.chg1)}%</span>
-        <span class="ch ${cls(m.bench.chg20)}">20日 ${sgn(m.bench.chg20)}%</span></div></div>
+        <span class="ch ${cls(m.bench.chg20)}">20日 ${sgn(m.bench.chg20)}%</span></div>
+        ${altBar?`<div style="display:flex;flex-wrap:wrap">${altBar}</div>`:''}</div>
       <div class="r"><div class="lab" style="color:${VCOLOR[v.code]}">${v.label}</div>
         <div class="sub">总分 ${m.score} ｜ 仓位上限 ${v.pos}%</div></div>
     </div>
@@ -497,11 +510,11 @@ function methodology(){
     <div class="card" style="margin-top:14px">
       <div class="sec-h"><h2>数据与更新</h2></div>
       <div class="kv">
-        <div class="k">行情</div><div>新浪财经指数（A股/港股/美股指数与美股 ETF）、CBOE（VIX/VIX3M）</div>
-        <div class="k">宏观</div><div>FRED（美债、TIPS、HY OAS、NFCI、净流动性、初请、失业率、工业产出、美元指数）、中国央行/统计局（PMI、M1/M2）、中债估值中心（国债收益率）</div>
-        <div class="k">资金</div><div>上交所融资余额、沪深两市成交额、南向资金（东财沪深港通）、金管局（HIBOR、港元弱方保证）</div>
+        <div class="k">行情与估值</div><div>新浪财经指数（A股/港股含VHSI/美股指数与ETF）、CBOE（VIX/VIX3M 与每日 Put/Call 期权统计）、乐咕乐股与蛋卷全球指数估值（沪深300/恒指/标普500 PE、盈利收益率与股息率）</div>
+        <div class="k">宏观</div><div>FRED（美债、TIPS、HY OAS、NFCI、净流动性、初请、失业率、工业产出、美元指数）、国家统计局官方 PMI 与标普中国 PMI、央行 M1/M2、中债估值中心（国债收益率）</div>
+        <div class="k">资金与情绪</div><div>上交所融资余额、沪深两市成交额、A股涨跌家数与涨跌停（财联社/东财双源）、南向资金、港交所每日卖空成交占比、金管局（HIBOR、港元弱方保证）、美国 CFTC 标普期货机构/杠杆基金仓位</div>
         <div class="k">更新节奏</div><div>GitHub Actions 每个交易日北京时间 16:40（A股/港股收盘后）与次日 06:10（美股收盘后）各跑一次；页面每 5 分钟自动拉取最新快照。</div>
-        <div class="k">缺口</div><div>恒生指数/标普500 的 PE 与盈利收益率（免费源不可得）、卖空占比、Put/Call、CTA 仓位、A股涨停家数。缺口项已在各市场底部标注，未用其他指标冒充。</div>
+        <div class="k">缺口</div><div>仅余 AAII 散户调查（官网 403 反爬）、NAAIM 主动管理人仓位（2026-08 起转付费订阅、公开端滞后3个月）、卖方机构 CTA 量化模型仓位（非公开统计）三项无免费实时接口，如实保留在未接入列表，不用代理指标冒充。</div>
       </div>
       <div class="warnbar">本页为自建分析框架的机械化打分，不构成投资建议。所有数值来自公开数据源，规则阈值可自行调整；历史回测尚未进行，权重与阈值需用至少 3 年数据验证后再用于实盘。</div>
     </div>
